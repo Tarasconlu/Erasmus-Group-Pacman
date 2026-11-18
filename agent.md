@@ -58,6 +58,11 @@ Pour éviter tout écart technique, l'agent **doit impérativement** respecter l
 - Tous les assets déclarés dans `assets/ASSETS.md` avec source et licence.
 - Rapport LaTeX (`docs/documentation.tex`) synchronisé et PDF compilé (`docs/documentation.pdf`).
 
+### G. Règle d'or de vérification : Toujours tester avant de valider
+- **Tester systématiquement chaque modification avant de la présenter** à l'utilisateur.
+- Vérifier le fonctionnement en conditions réelles et dans les différents répertoires de travail (depuis `Project/` et depuis le répertoire parent).
+- Ne jamais supposer qu'un chemin relatif ou un module fonctionne sans une exécution de test préalable.
+
 ---
 
 ## 3. Feuille de Route & Suivi des Tâches (TODO / Status)
