@@ -77,33 +77,33 @@ class GameState:
         w, h = self.maze.width, self.maze.height
         ghosts = [
             Ghost(
-                ghost_id=0,
+                ghost_id=1,
                 name="Blinky",
-                start_tile=self.maze.ghost_starts[0],
+                start_tile=self.maze.ghost_starts[1],
                 scatter_corner=(w - 2, 0),
                 release_dots=config.PINKY_RELEASE_DOTS,  # 0
                 personality=BlinkyPersonality(),
             ),
             Ghost(
-                ghost_id=1,
+                ghost_id=2,
                 name="Pinky",
-                start_tile=self.maze.ghost_starts[1],
+                start_tile=self.maze.ghost_starts[2],
                 scatter_corner=(1, 0),
                 release_dots=config.PINKY_RELEASE_DOTS,  # 0
                 personality=PinkyPersonality(),
             ),
             Ghost(
-                ghost_id=2,
+                ghost_id=3,
                 name="Inky",
-                start_tile=self.maze.ghost_starts[2],
+                start_tile=self.maze.ghost_starts[3],
                 scatter_corner=(w - 2, h - 1),
                 release_dots=config.INKY_RELEASE_DOTS,  # 30
                 personality=InkyPersonality(),
             ),
             Ghost(
-                ghost_id=3,
+                ghost_id=4,
                 name="Clyde",
-                start_tile=self.maze.ghost_starts[3],
+                start_tile=self.maze.ghost_starts[4],
                 scatter_corner=(1, h - 1),
                 release_dots=config.CLYDE_RELEASE_DOTS,  # 60
                 personality=ClydePersonality(),
@@ -163,6 +163,13 @@ class GameState:
         self.pacman.reset()
         for g in self.ghosts:
             g.reset()
+
+        # Reset scatter schedule after each respawn
+        self.schedule_index = 0
+        self.global_mode = self.mode_schedule[0][0]  # "SCATTER"
+        self.mode_timer = self.mode_schedule[0][1]   # 7.0 seconds
+        self.frightened_timer = 0.0
+        self.frightened_ghosts_eaten = 0
         self.events.append("loss")
 
     def update(self, dt: float) -> None:
@@ -275,7 +282,7 @@ class GameState:
                 if ghost.can_leave_house(self.dots_eaten):
                     # Exit house: target the tile right outside the door
                     ghost.state = GhostState.SCATTER if self.global_mode == "SCATTER" else GhostState.CHASE
-                    start_out = self.maze.ghost_starts[0]
+                    start_out = self.maze.ghost_starts[1]
                     ghost.x = float(start_out[0])
                     ghost.y = float(start_out[1])
                     ghost.tile = start_out
@@ -285,11 +292,15 @@ class GameState:
                 else:
                     continue
 
-            # 2. Reached destination if eaten (eyes reach house -> revive)
+            # 2. Reached destination if eaten (eyes reach house door -> revive)
             if ghost.state == GhostState.EATEN:
-                house_door = next(iter(self.maze.doors))
-                if ghost.tile == house_door or ghost.tile in self.maze.ghost_house_tiles:
+                if ghost.tile in self.maze.doors or ghost.tile in self.maze.ghost_house_tiles:
                     ghost.state = GhostState.SCATTER if self.global_mode == "SCATTER" else GhostState.CHASE
+                    start_out = self.maze.ghost_starts[1]
+                    ghost.x = float(start_out[0])
+                    ghost.y = float(start_out[1])
+                    ghost.tile = start_out
+                    ghost.direction = "LEFT"
                     ghost.next_tile = None
                     ghost.path = []
 
@@ -299,7 +310,8 @@ class GameState:
             elif ghost.state == GhostState.CHASE:
                 ghost.target_tile = ghost.personality.target(self, ghost)
             elif ghost.state == GhostState.EATEN:
-                ghost.target_tile = next(iter(self.maze.doors))
+                door_candidates = sorted(self.maze.doors, key=lambda d: abs(d[0] - self.maze.ghost_starts[1][0]))
+                ghost.target_tile = door_candidates[0] if door_candidates else (13, 12)
 
             # 4. If ghost has reached its previous target tile, compute next path step
             if ghost.next_tile is None:
@@ -344,17 +356,17 @@ class GameState:
             # 5. Move ghost towards next_tile
             if ghost.next_tile is not None and ghost.next_tile != ghost.tile:
                 tx, ty = float(ghost.next_tile[0]), float(ghost.next_tile[1])
-                dx = tx - ghost.x
-                dy = ty - ghost.y
-
-                # Handle warp tunnel transition
                 is_tunnel = ghost.tile in self.maze.warp_tunnels and ghost.next_tile in self.maze.warp_tunnels
+
+                # Handle continuous tunnel transition without teleport glitches
                 if is_tunnel:
                     if ghost.tile[0] == 0 and ghost.next_tile[0] == self.maze.width - 1:
-                        dx = -1.0
+                        tx = -1.0
                     elif ghost.tile[0] == self.maze.width - 1 and ghost.next_tile[0] == 0:
-                        dx = 1.0
+                        tx = float(self.maze.width)
 
+                dx = tx - ghost.x
+                dy = ty - ghost.y
                 dist = math.hypot(dx, dy)
                 step = ghost.speed * dt
 
@@ -367,17 +379,21 @@ class GameState:
                     ghost.x += (dx / dist) * step
                     ghost.y += (dy / dist) * step
 
+                # Warp tunnel boundary wrapping
+                if ghost.x < -0.5:
+                    ghost.x += float(self.maze.width)
+                    ghost.tile = ghost.next_tile if ghost.next_tile is not None else ghost.tile
+                    ghost.next_tile = None
+                elif ghost.x >= float(self.maze.width) - 0.5:
+                    ghost.x -= float(self.maze.width)
+                    ghost.tile = ghost.next_tile if ghost.next_tile is not None else ghost.tile
+                    ghost.next_tile = None
+
                 # Update facing direction
                 if abs(dx) > abs(dy):
                     ghost.direction = "RIGHT" if dx > 0 else "LEFT"
                 elif abs(dy) > 0:
                     ghost.direction = "DOWN" if dy > 0 else "UP"
-
-                # Warp tunnel boundary wrapping
-                if ghost.x < -0.5:
-                    ghost.x = float(self.maze.width) - 0.5
-                elif ghost.x > self.maze.width - 0.5:
-                    ghost.x = -0.5
 
     def _check_collisions(self) -> None:
         """Detect and resolve collisions between Pac-Man and ghosts."""

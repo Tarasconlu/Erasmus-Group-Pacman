@@ -32,10 +32,11 @@ COLOR_LOSS_RED = (255, 50, 50)
 
 # Ghost palette
 GHOST_COLORS = {
-    0: (255, 0, 0),      # Blinky (Red)
-    1: (255, 184, 255),  # Pinky (Pink)
-    2: (0, 255, 255),    # Inky (Cyan)
-    3: (255, 184, 82),   # Clyde (Orange)
+    0: (255, 0, 0),      # Legacy / fallback
+    1: (255, 0, 0),      # Blinky (Red)
+    2: (255, 184, 255),  # Pinky (Pink)
+    3: (0, 255, 255),    # Inky (Cyan)
+    4: (255, 184, 82),   # Clyde (Orange)
 }
 COLOR_FRIGHTENED_BLUE = (33, 33, 222)
 COLOR_FRIGHTENED_WHITE = (235, 235, 255)

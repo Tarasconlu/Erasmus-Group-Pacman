@@ -141,9 +141,9 @@ Pour éviter tout écart technique, l'agent **doit impérativement** respecter l
   - Affichage des statistiques de recherche par fantôme (nœuds explorés, longueur de chemin, temps en ms, état).
 - [x] **US2.7 : Greedy Best-First Search (Optionnel / Bonus)**
   - Recherche gloutonne basée uniquement sur l'heuristique Manhattan, intégrée au panneau de contrôle.
-- [ ] **US2.8 : Comparatif expérimental des algorithmes de recherche**
-  - Benchmark sur $\ge 20$ paires départ/cible fixes (longueur, nœuds, temps).
-  - Rédaction des sections 4.3 et 5.1 du rapport.
+- [x] **US2.8 : Comparatif expérimental des algorithmes de recherche**
+  - Benchmark sur 25 paires départ/cible fixes (longueur, nœuds, temps) via `scripts/benchmark_search.py` exporté dans `results/search_benchmark.csv`.
+  - Rédaction des sections 4.3 et 5.1 du rapport dans `docs/documentation.tex`.
 
 ---
 

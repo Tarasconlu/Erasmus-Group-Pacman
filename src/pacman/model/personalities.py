@@ -53,8 +53,8 @@ class InkyPersonality(Personality):
         # Pivot is 2 tiles ahead of Pac-Man
         pivot = (pac_tile[0] + config.INKY_LOOK_AHEAD * dx, pac_tile[1] + config.INKY_LOOK_AHEAD * dy)
 
-        # Locate Blinky (ghost_id == 0)
-        blinky = next((g for g in state.ghosts if g.ghost_id == 0), None)
+        # Locate Blinky (ghost_id == 1 or name == "Blinky")
+        blinky = next((g for g in state.ghosts if g.ghost_id == 1 or g.name == "Blinky"), None)
         blinky_tile = blinky.tile if blinky else ghost.tile
 
         # Vector from Blinky to pivot, doubled

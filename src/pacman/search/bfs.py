@@ -13,17 +13,22 @@ if TYPE_CHECKING:
 
 
 def get_closest_walkable(maze: Maze, target: Tile, agent: int = 1) -> Tile:
-    """Find the nearest walkable tile to target if target is inside a wall or invalid."""
-    if maze.is_in_bounds(target) and maze.is_walkable(target, agent=agent):
-        return target
+    """Find the nearest walkable tile to target, clamping to maze bounds and using BFS."""
+    # 1. Clamp target coordinates within maze boundary
+    cx = max(0, min(maze.width - 1, target[0]))
+    cy = max(0, min(maze.height - 1, target[1]))
+    clamped = (cx, cy)
 
-    # BFS outward from target to find closest walkable tile
-    visited: set[Tile] = {target}
-    queue: deque[Tile] = deque([target])
+    if maze.is_walkable(clamped, agent=agent):
+        return clamped
+
+    # 2. BFS outward from clamped coordinate inside grid bounds
+    visited: set[Tile] = {clamped}
+    queue: deque[Tile] = deque([clamped])
 
     while queue:
         curr = queue.popleft()
-        if maze.is_in_bounds(curr) and maze.is_walkable(curr, agent=agent):
+        if maze.is_walkable(curr, agent=agent):
             return curr
 
         for _, (dx, dy) in maze.DIRECTIONS:
@@ -32,7 +37,7 @@ def get_closest_walkable(maze: Maze, target: Tile, agent: int = 1) -> Tile:
                 visited.add(nbr)
                 queue.append(nbr)
 
-    return target
+    return maze.pacman_start
 
 
 class BFSPathFinder(PathFinder):
@@ -51,13 +56,13 @@ class BFSPathFinder(PathFinder):
         if start == valid_goal:
             return ([], 0)
 
-        # BFS queue stores (current_tile, path_so_far)
-        queue: deque[tuple[Tile, list[Tile]]] = deque([(start, [])])
-        visited: set[Tile] = {start}
+        # BFS queue stores current tile
+        queue: deque[Tile] = deque([start])
+        parent: dict[Tile, Optional[Tile]] = {start: None}
         expanded_nodes = 0
 
         while queue:
-            curr, path = queue.popleft()
+            curr = queue.popleft()
             expanded_nodes += 1
 
             # Get neighbors in strict order: UP, LEFT, DOWN, RIGHT
@@ -70,11 +75,18 @@ class BFSPathFinder(PathFinder):
                     neighbors = filtered
 
             for nbr in neighbors:
-                if nbr == valid_goal:
-                    return (path + [nbr], expanded_nodes)
+                if nbr not in parent:
+                    parent[nbr] = curr
+                    if nbr == valid_goal:
+                        # Reconstruct path
+                        path: list[Tile] = []
+                        step_node: Optional[Tile] = valid_goal
+                        while step_node is not None and step_node != start:
+                            path.append(step_node)
+                            step_node = parent[step_node]
+                        path.reverse()
+                        return (path, expanded_nodes)
 
-                if nbr not in visited:
-                    visited.add(nbr)
-                    queue.append((nbr, path + [nbr]))
+                    queue.append(nbr)
 
         return ([], expanded_nodes)

@@ -67,7 +67,7 @@ class Ghost:
         self.direction: str = "NONE"
 
         # State machine
-        if ghost_id == 0:
+        if ghost_id == 1:
             self.state: GhostState = GhostState.SCATTER
             self.direction = "LEFT"
         else:
@@ -100,7 +100,7 @@ class Ghost:
         self.target_tile = self.scatter_corner
         self.last_expanded_nodes = 0
 
-        if self.ghost_id == 0:
+        if self.ghost_id == 1:
             self.state = GhostState.SCATTER
             self.direction = "LEFT"
         else:

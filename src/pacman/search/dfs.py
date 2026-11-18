@@ -28,20 +28,22 @@ class DFSPathFinder(PathFinder):
         if start == valid_goal:
             return ([], 0)
 
-        # LIFO stack storing (current_tile, path_so_far)
-        stack: list[tuple[Tile, list[Tile]]] = [(start, [])]
-        visited: set[Tile] = set()
+        # LIFO stack storing current tile
+        stack: list[Tile] = [start]
+        parent: dict[Tile, Optional[Tile]] = {start: None}
         expanded_nodes = 0
 
         while stack:
-            curr, path = stack.pop()
-
-            if curr in visited:
-                continue
-            visited.add(curr)
+            curr = stack.pop()
             expanded_nodes += 1
 
-            if curr == valid_goal and path:
+            if curr == valid_goal and curr != start:
+                path: list[Tile] = []
+                step_node: Optional[Tile] = valid_goal
+                while step_node is not None and step_node != start:
+                    path.append(step_node)
+                    step_node = parent[step_node]
+                path.reverse()
                 return (path, expanded_nodes)
 
             # Get neighbors in strict order: UP, LEFT, DOWN, RIGHT
@@ -56,7 +58,18 @@ class DFSPathFinder(PathFinder):
             # To pop neighbors in UP, LEFT, DOWN, RIGHT order,
             # we push them onto the stack in reverse: RIGHT, DOWN, LEFT, UP
             for nbr in reversed(neighbors):
-                if nbr not in visited:
-                    stack.append((nbr, path + [nbr]))
+                if nbr not in parent:
+                    parent[nbr] = curr
+                    # Early goal detection
+                    if nbr == valid_goal:
+                        path: list[Tile] = []
+                        step_node = valid_goal
+                        while step_node is not None and step_node != start:
+                            path.append(step_node)
+                            step_node = parent[step_node]
+                        path.reverse()
+                        return (path, expanded_nodes)
+
+                    stack.append(nbr)
 
         return ([], expanded_nodes)

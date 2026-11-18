@@ -118,7 +118,8 @@ class Maze:
                         raise MazeValidationError("Multiple Pac-Man starts found", y + 1, x + 1)
                     self.pacman_start = tile
                 elif char in {"0", "1", "2", "3"}:
-                    ghost_id = int(char)
+                    # Ghosts are numbered 1..4 (1: Blinky, 2: Pinky, 3: Inky, 4: Clyde; agent 0 is Pac-Man)
+                    ghost_id = int(char) + 1
                     if ghost_id in self.ghost_starts:
                         raise MazeValidationError(f"Duplicate ghost start for {char}", y + 1, x + 1)
                     self.ghost_starts[ghost_id] = tile
@@ -135,9 +136,9 @@ class Maze:
         if self.pacman_start == (0, 0) and self.grid[0][0] != "P":
             raise MazeValidationError("Pac-Man start 'P' is missing", 1, 1)
 
-        for gid in range(4):
+        for gid in range(1, 5):
             if gid not in self.ghost_starts:
-                raise MazeValidationError(f"Ghost start '{gid}' is missing", 1, 1)
+                raise MazeValidationError(f"Ghost start '{gid-1}' is missing", 1, 1)
 
         if not self.doors:
             raise MazeValidationError("Ghost door '-' is missing", 1, 1)

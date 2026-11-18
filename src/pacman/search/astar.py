@@ -34,19 +34,26 @@ class AStarPathFinder(PathFinder):
         if start == valid_goal:
             return ([], 0)
 
-        # Priority queue stores tuples: (f_score, tie_breaker, g_cost, current_tile, path)
+        # Priority queue stores tuples: (f_score, tie_breaker, g_cost, current_tile)
         entry_counter = 0
         h_start = manhattan_distance(start, valid_goal)
-        pq: list[tuple[int, int, int, Tile, list[Tile]]] = [(h_start, entry_counter, 0, start, [])]
+        pq: list[tuple[int, int, int, Tile]] = [(h_start, entry_counter, 0, start)]
 
-        # Best g-cost found so far for each tile
+        # Best g-cost found so far and parent pointers for path reconstruction
         best_g: dict[Tile, int] = {start: 0}
+        parent: dict[Tile, Optional[Tile]] = {start: None}
         expanded_nodes = 0
 
         while pq:
-            f_score, _, g_cost, curr, path = heapq.heappop(pq)
+            f_score, _, g_cost, curr = heapq.heappop(pq)
 
-            if curr == valid_goal and path:
+            if curr == valid_goal and curr != start:
+                path: list[Tile] = []
+                step_node: Optional[Tile] = valid_goal
+                while step_node is not None and step_node != start:
+                    path.append(step_node)
+                    step_node = parent[step_node]
+                path.reverse()
                 return (path, expanded_nodes)
 
             if g_cost > best_g.get(curr, float("inf")):
@@ -67,11 +74,12 @@ class AStarPathFinder(PathFinder):
                 new_g = g_cost + 1
                 if new_g < best_g.get(nbr, float("inf")):
                     best_g[nbr] = new_g
+                    parent[nbr] = curr
                     h_val = manhattan_distance(nbr, valid_goal)
                     f_val = new_g + h_val
                     entry_counter += 1
                     # Since neighbors are processed in UP, LEFT, DOWN, RIGHT order,
                     # entry_counter ensures identical f_scores break ties in that exact order
-                    heapq.heappush(pq, (f_val, entry_counter, new_g, nbr, path + [nbr]))
+                    heapq.heappush(pq, (f_val, entry_counter, new_g, nbr))
 
         return ([], expanded_nodes)

@@ -32,16 +32,23 @@ class GreedyBestFirstPathFinder(PathFinder):
 
         entry_counter = 0
         h_start = manhattan_distance(start, valid_goal)
-        pq: list[tuple[int, int, Tile, list[Tile]]] = [(h_start, entry_counter, start, [])]
+        pq: list[tuple[int, int, Tile]] = [(h_start, entry_counter, start)]
 
         visited: set[Tile] = {start}
+        parent: dict[Tile, Optional[Tile]] = {start: None}
         expanded_nodes = 0
 
         while pq:
-            _, _, curr, path = heapq.heappop(pq)
+            _, _, curr = heapq.heappop(pq)
             expanded_nodes += 1
 
-            if curr == valid_goal and path:
+            if curr == valid_goal and curr != start:
+                path: list[Tile] = []
+                step_node: Optional[Tile] = valid_goal
+                while step_node is not None and step_node != start:
+                    path.append(step_node)
+                    step_node = parent[step_node]
+                path.reverse()
                 return (path, expanded_nodes)
 
             neighbors = maze.neighbours(curr, agent=agent)
@@ -55,8 +62,17 @@ class GreedyBestFirstPathFinder(PathFinder):
             for nbr in neighbors:
                 if nbr not in visited:
                     visited.add(nbr)
+                    parent[nbr] = curr
+                    if nbr == valid_goal:
+                        path: list[Tile] = []
+                        step_node = valid_goal
+                        while step_node is not None and step_node != start:
+                            path.append(step_node)
+                            step_node = parent[step_node]
+                        path.reverse()
+                        return (path, expanded_nodes)
                     entry_counter += 1
                     h_val = manhattan_distance(nbr, valid_goal)
-                    heapq.heappush(pq, (h_val, entry_counter, nbr, path + [nbr]))
+                    heapq.heappush(pq, (h_val, entry_counter, nbr))
 
         return ([], expanded_nodes)
