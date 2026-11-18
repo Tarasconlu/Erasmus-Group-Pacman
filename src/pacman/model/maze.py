@@ -61,10 +61,25 @@ class Maze:
 
     @classmethod
     def load(cls, map_path: Union[str, Path]) -> "Maze":
-        """Load and validate a maze from a text file."""
+        """Load and validate a maze from a text file, resolving relative paths flexibly."""
         p = Path(map_path)
         if not p.is_file():
-            raise FileNotFoundError(f"Map file not found: {p}")
+            # Search candidate paths relative to cwd and project root
+            project_root = Path(__file__).resolve().parents[3]
+            candidates = [
+                p,
+                Path.cwd() / p,
+                Path.cwd() / "Project" / p,
+                project_root / p,
+                project_root / "maps" / p.name,
+            ]
+            for cand in candidates:
+                if cand.is_file():
+                    p = cand
+                    break
+            else:
+                raise FileNotFoundError(f"Map file not found: {map_path}")
+
         with open(p, "r", encoding="utf-8") as f:
             lines = [line for line in f]
         is_test = "small" in p.name.lower() or "test" in p.name.lower()
