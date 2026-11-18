@@ -132,6 +132,7 @@ Pour éviter tout écart technique, l'agent **doit impérativement** respecter l
   - Overlay affichant les tuiles cibles dans la couleur du fantôme.
 - [x] **US2.5 : Machine à états des fantômes**
   - Alternance Scatter / Chase selon le calendrier (7s / 20s / 7s / 20s / 5s / 20s / 5s / $\infty$).
+  - Sortie échelonnée officielle après réapparition (Blinky dehors, Pinky à 1.0s/7 dots, Inky à 3.5s/17 dots, Clyde à 6.0s/32 dots) avec animation de rebond dans la maison.
   - État Frightened (6s, demi-vitesse, issue aléatoire, clignotement 2s, pause du mode global, score 200/400/800/1600).
   - État Eaten (yeux regagnant la maison par le chemin le plus court, résurrection).
   - Demi-tours instantanés sur changement d'état (et aucun à la fin de Frightened).
