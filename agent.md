@@ -1,0 +1,194 @@
+# Guide & Mémoire Persistante de l'Agent IA (agent.md)
+
+Ce document sert de **mémoire persistante**, de **feuille de route** et de **guide strict** pour l'agent IA (Antigravity). Il doit être consulté et maintenu à jour à chaque étape du projet Pac-Man AI.
+
+---
+
+## 1. Protocole de Décision et de Communication (Règle Fondamentale)
+
+Avant toute action ou décision :
+1. **Consulter d'abord le document de spécification officiel** : `Document/AI-Proj1-Pac-Man 2.pdf`. Toutes les règles du jeu, constantes, interfaces et critères d'évaluation y sont consignés.
+2. **Consulter l'utilisateur** lorsqu'un problème technique survient, qu'un choix d'implémentation est laissé libre (ex. : choix du thème visuel, design précis de l'UI), ou en cas d'ambiguïté.
+3. **Valider avant de coder** : Aucune implémentation de logique métier complexe n'est entamée sans confirmation ou étape de cadrage préalable.
+
+---
+
+## 2. Contraintes Absolues et Règles Intangibles
+
+Pour éviter tout écart technique, l'agent **doit impérativement** respecter les règles suivantes :
+
+### A. Règle d'Architecture : "The Model Does Not Know Pygame"
+- **Interdiction formelle** d'importer `pygame` dans :
+  - `src/pacman/model/` (cartes, entités, grille, état du jeu `GameState`, personnalités).
+  - `src/pacman/search/` (algorithmes de recherche DFS, BFS, A*, Greedy).
+  - `src/pacman/agents/` (agent réflexe, minimax, alpha-beta, expectimax, fonction d'évaluation).
+- **Seuls autorisés à importer Pygame** :
+  - `src/pacman/view/` (`Renderer`, `ControlPanel`, `KeyboardController`).
+  - La boucle de jeu principale (`game.py`, `main.py`).
+- *Raison* : Le modèle doit pouvoir être dupliqué des milliers de fois par seconde en mémoire sans surcoût graphique, testé unitairement et exécuté en mode headless (`--headless`) pour les benchmarks.
+
+### B. Gestion des Constantes
+- **Toutes** les constantes (vitesses, timers, scores, dimensions, seuils) doivent être définies dans `src/pacman/config.py` (conformément à la Table 8 du sujet).
+- **Aucune valeur magique en dur** dans le code.
+
+### C. Mécaniques de Déplacement & Recherche
+- **Grille orthogonale** : 4 directions (Haut, Gauche, Bas, Droite). Aucun mouvement diagonal.
+- **Prise de décision** : Uniquement au centre exact des tuiles (`tile centre`). Entre deux tuiles, l'affichage interpole la position en pixels pour un mouvement fluide.
+- **Ordre d'expansion des nœuds et de bris d'égalité** : Toujours **Up, Left, Down, Right** (Haut, Gauche, Bas, Droite) pour assurer la reproductibilité des algorithmes de recherche.
+- **Demi-tours des fantômes (Reversals)** :
+  - Un fantôme ne fait **jamais** demi-tour de son propre chef. La tuile située immédiatement derrière lui est bannie lors du premier pas de recherche.
+  - Demi-tour forcé **uniquement** lors d'un changement d'état (Scatter $\leftrightarrow$ Chase, ou passage à Frightened). Aucun demi-tour à la fin de l'état Frightened.
+- **Cible inaccessible** : Si la tuile visée par un fantôme est un mur ou hors limites, le fantôme cible la tuile praticable la plus proche.
+
+### D. Modèle de Simulation pour l'IA (`GameState`)
+- `GameState` doit être immuable ou copiable proprement (`copy()`) : `successor(agent, action)` renvoie un nouvel état sans modifier l'original.
+- **Modèle simplifié de recherche** : Dans `successor`, chaque agent avance d'exactement 1 tuile et les minuteurs comptent en coups (vitesses continues ignorées lors de l'exploration de l'arbre).
+- **Perception partielle** : `GameState.observe(r)` ne conserve que les fantômes à distance de Manhattan $\le r$ (défaut $r=8$). Les fantômes hors de portée sont masqués à l'agent Pac-Man.
+
+### E. Exigences sur les Labyrinthes (`maps/`)
+- Chaque carte doit posséder : 1 maison de fantômes, 4 énergiseurs, au moins 1 paire de warp tunnels, au moins 170 dots.
+- **Aucun cul-de-sac** : chaque tuile couloir doit posséder au moins 2 voisins praticables.
+- Connexité obligatoire depuis le départ de Pac-Man.
+- Rejet explicite avec ligne et colonne de toute carte invalide.
+
+### F. Performance & Qualité (Definition of Done)
+- Boucle de jeu calée à **60 FPS**.
+- `uv run pacman` doit démarrer instantanément et sans erreur.
+- Code propre, typé, documenté (docstrings pour toutes les fonctions/classes publiques), sans code de debug résiduel.
+- Tous les assets déclarés dans `assets/ASSETS.md` avec source et licence.
+- Rapport LaTeX (`docs/documentation.tex`) synchronisé et PDF compilé (`docs/documentation.pdf`).
+
+---
+
+## 3. Feuille de Route & Suivi des Tâches (TODO / Status)
+
+### Phase 0 : Initialisation & Mise en place du Projet [EN COURS]
+- [x] Initialiser le dépôt git (`git init`, branche `main`).
+- [x] Initialiser l'environnement virtuel et le projet via `uv` (Python 3.12, Pygame).
+- [x] Créer l'architecture des dossiers (`maps/`, `assets/`, `docs/`, `results/`, `src/pacman/...`).
+- [x] Configurer `.gitignore` complet.
+- [x] Créer `assets/ASSETS.md` (template d'attribution).
+- [x] Centraliser les constantes dans `src/pacman/config.py` (Table 8 & Table 7).
+- [x] Intégrer le template officiel de documentation LaTeX dans `docs/`.
+- [x] Rédiger le fichier mémoire `agent.md`.
+- [ ] Réaliser le premier commit git de mise en place (`feat: initial project structure and configuration`).
+
+---
+
+### Phase 1 : Jeu Jouable en Mode Manuel (Base & Sprint 1) [À FAIRE]
+- [ ] **US1.0 : Squelette du jeu**
+  - Boucle Pygame à 60 FPS propre dans `src/pacman/game.py` pouvant être fermée proprement.
+- [ ] **US1.1 : Chargement et validation de carte**
+  - Parser de fichiers de carte (`maps/classic.txt`, `maps/small.txt`).
+  - Validation stricte des critères (connexité, absence de cul-de-sac, composants obligatoires) avec rapport d'erreurs (ligne, col).
+  - Méthodes `Maze.is_walkable(tile, agent)` (porte réservée aux fantômes) et `Maze.neighbours(tile)` (ordre : Up, Left, Down, Right, gestion du warp tunnel).
+- [ ] **US1.2 : Déplacement de Pac-Man au clavier**
+  - Contrôle clavier fluide (touches fléchées), arrêt aux murs, interdiction de la maison des fantômes.
+  - Traversée bidirectionnelle des warp tunnels.
+  - Animation du sprite ($\ge 3$ frames d'ouverture de bouche) orientée selon le déplacement.
+- [ ] **US1.3 : Collecte, Score, Vies et Victoire**
+  - Consommation des pastilles (+10 pts) et énergiseurs (+50 pts).
+  - Apparition du fruit bonus (+100 pts) à 70 et 170 pastilles pendant 9 secondes.
+  - Affichage HUD permanent du score et des 3 vies.
+  - Détection de victoire (toutes pastilles/énergiseurs mangés), écran de victoire et possibilité de relancer une partie.
+- [ ] **US1.4 : Thème visuel et pack d'assets**
+  - Intégration des sprites (Pac-Man 4 directions, 4 fantômes distincts, frightened, yeux/eaten, murs, dots, énergiseur, fruit, police).
+  - Mise à jour de `assets/ASSETS.md`.
+- [ ] **US1.5 : Écran de démarrage & Effets sonores (Optionnel / Bonus équipe de 2)**
+  - Sons : mastication pastille, énergiseur, fruit, victoire, défaite.
+  - Touche de coupure du son (mute).
+- [ ] **US1.6 : Documentation v1 & README**
+  - Compléter chapitres 1, 2, 3, 6, 7 du rapport LaTeX.
+  - `README.md` initial.
+
+---
+
+### Phase 2 : Intelligence des Fantômes (Recherche & Sprint 2) [À FAIRE]
+- [ ] **US2.1 : Sortie de la maison & Déplacement aléatoire**
+  - Sortie échelonnée (Blinky dehors, Pinky à 0, Inky à 30, Clyde à 60 dots).
+  - Déplacement continu à vitesse normale, choix aléatoire aux intersections sans demi-tour.
+  - Capture de Pac-Man (-500 pts, perte d'une vie, réinitialisation des positions, écran Game Over).
+- [ ] **US2.2 : Recherche non-informée (DFS & BFS)**
+  - Interface `PathFinder` sans dépendance à Pygame.
+  - BFS garantissant le plus court chemin.
+  - Ordre d'expansion fixe (Up, Left, Down, Right), tuile arrière bannie.
+  - Comptage des nœuds explorés et longueur du chemin.
+- [ ] **US2.3 : Recherche informée (A\*)**
+  - Implémentation de A* avec heuristique de distance de Manhattan.
+  - Même interface, ordre d'expansion et gestion de la tuile arrière.
+- [ ] **US2.4 : Personnalités des 4 fantômes**
+  - Classes distinctes implémentant l'interface `Personality` :
+    - Blinky : cible directe Pac-Man.
+    - Pinky : cible 4 tuiles devant Pac-Man.
+    - Inky : vecteur doublé depuis Blinky via pivot 2 tuiles devant Pac-Man.
+    - Clyde : cible Pac-Man si distance $\ge 8$, sinon coin de repli bas-gauche.
+  - Overlay affichant les tuiles cibles dans la couleur du fantôme.
+- [ ] **US2.5 : Machine à états des fantômes**
+  - Alternance Scatter / Chase selon le calendrier (7s / 20s / 7s / 20s / 5s / 20s / 5s / $\infty$).
+  - État Frightened (6s, demi-vitesse, issue aléatoire, clignotement 2s, pause du mode global, score 200/400/800/1600).
+  - État Eaten (yeux regagnant la maison par le chemin le plus court, résurrection).
+  - Demi-tours instantanés sur changement d'état.
+- [ ] **US2.6 : Panneau de contrôle v1 & Tracé des chemins**
+  - Sélection en direct DFS / BFS / A*.
+  - Touche pour afficher/masquer les chemins et cibles.
+  - Affichage des statistiques de recherche par fantôme (nœuds explorés, longueur, état).
+- [ ] **US2.7 : Greedy Best-First Search (Optionnel / Bonus)**
+  - Recherche gloutonne basée uniquement sur l'heuristique Manhattan.
+- [ ] **US2.8 : Comparatif expérimental des algorithmes de recherche**
+  - Benchmark sur $\ge 20$ paires départ/cible fixes (longueur, nœuds, temps).
+  - Rdaction des sections 4.3 et 5.1 du rapport.
+
+---
+
+### Phase 3 : Intelligence de Pac-Man (Mode Autonome & Sprint 3) [À FAIRE]
+- [ ] **US3.1 : Infrastructure du mode autonome & Perception**
+  - Interface `PacManController`.
+  - Implémentation de `GameState` et `GameState.observe(radius)`.
+  - Touche d'activation du mode autonome.
+  - Overlay visuel du disque de perception Manhattan et mise en évidence des fantômes détectés.
+  - Timeout configurable (défaut 3 minutes).
+- [ ] **US3.2 : Fonction d'évaluation & Agent Réflexe**
+  - Fonction d'évaluation linéaire pondérée (score, distance min dot, distance fantômes dangereux, distance fantômes apeurés).
+  - Agent Réflexe jouant le coup maximisant l'évaluation à 1 coup sans coup illégal ni suicide évident.
+- [ ] **US3.3 : Minimax avec profondeur paramétrable**
+  - Pac-Man = MAX, fantômes perçus = MIN.
+  - Profondeur $d_1$ configurable ($1 \dots 3$).
+  - Cas sans fantôme perçu (arbre réduit aux déplacements de Pac-Man).
+  - Mesure du temps et des nœuds explorés.
+- [ ] **US3.4 : Élagage Alpha-Bêta**
+  - Minimax avec coupures $\alpha$ / $\beta$.
+  - Mêmes décisions que Minimax avec $\le$ nœuds explorés.
+- [ ] **US3.5 : Panneau de contrôle v2 complet**
+  - Sélection en temps réel de tous les contrôleurs Pac-Man et de toutes les IA fantômes.
+  - Ajustement dynamique de la profondeur $d$ et du rayon $r$.
+  - Bouton de redémarrage et affichage complet des métriques.
+- [ ] **US3.6 : Expectimax (Optionnel / Bonus)**
+  - Nœuds de chance pour les fantômes avec probabilités uniformes.
+- [ ] **US3.7 : Mode Headless, Expérimentations massives & Rapport final**
+  - Option CLI `--headless` avec graines aléatoires fixées.
+  - Campagne de tests ($\ge 10$ parties par configuration).
+  - Tableaux, graphiques et analyses pour les sections 4.1, 4.2, 5.2 et 8 du rapport.
+  - Finalisation du `README.md`.
+
+---
+
+## 4. Tableau de Synthèse des Constantes Clés
+
+| Paramètre | Valeur | Règle / Source |
+| :--- | :--- | :--- |
+| Dimensions grille classique | $28 \times 36$ tuiles | Jeu d'arcade original |
+| Pastilles / Énergiseurs | $240\text{ dots} / 4\text{ energizers}$ | Carte classique |
+| Vitesse Pac-Man | $7.6\text{ tuiles/s}$ | Spécification |
+| Vitesse Fantômes normale | $7.1\text{ tuiles/s}$ | Spécification |
+| Vitesse Fantôme Frightened | $3.55\text{ tuiles/s}$ (50%) | Règle projet |
+| Vies initiales | 3 | Règle projet |
+| Sortie de maison | Blinky: 0 (dehors), Pinky: 0, Inky: 30, Clyde: 60 dots | Spécification arcade |
+| Durée Frightened | $6\text{ s}$ (clignote les 2 dernières s) | Règle projet |
+| Rayon d'inhibition de Clyde | 8 tuiles (distance euclidienne) | Spécification arcade |
+| Look-ahead Pinky / Inky | 4 tuiles / 2 tuiles (pivot) | Spécification arcade |
+| Fruit bonus | Apparaît à 70 et 170 dots, dure 9 s (+100 pts) | Règle projet |
+| Pénalité de capture | -500 pts | Règle projet (utilité IA) |
+| Rayon de perception par défaut | $r = 8$ tuiles (distance Manhattan) | Règle projet |
+| Timeout mode autonome | 3 minutes de temps de jeu ($180\text{ s}$) | Règle projet |
+| Ordre de priorité / bris d'égalité | Up, Left, Down, Right | Règle projet |
+| Cadence d'affichage | 60 FPS | Spécification technique |

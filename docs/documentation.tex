@@ -1,0 +1,396 @@
+% =============================================================================
+% Project 1: Pac-Man AI -- Documentation template
+%
+% Put this file in the docs/ folder of your repository, together with an
+% images/ folder for your figures and screenshots.
+%
+% Overleaf: upload the zip as a new project and compile with pdfLaTeX.
+% Locally (minted needs -shell-escape and Python's Pygments):
+%     latexmk -pdf -shell-escape documentation.tex
+%
+% References go in documentation.bib: add every source you use (assets,
+% tutorials, papers).
+%
+% Everything written in grey italics (\hint{...}) is guidance: replace it with
+% your own text and delete the hint.
+% =============================================================================
+\documentclass[12pt,a4paper]{article}
+% ---------------------------
+% FONTS, MATHS
+% ---------------------------
+\usepackage[T1]{fontenc}
+\usepackage{tgschola}
+\usepackage[scaled=0.94]{helvet}
+\usepackage[scaled=0.92]{inconsolata}
+\renewcommand{\familydefault}{\rmdefault}
+\usepackage{microtype}
+\usepackage{amsmath, amssymb, mathtools}
+% ---------------------------
+% PAGE, COLOURS, LINKS
+% ---------------------------
+\usepackage[a4paper,margin=2.5cm,headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, calc}
+\usepackage[most]{tcolorbox}
+\usepackage{minted}
+\usepackage{csquotes}
+\usepackage{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+% ---------------------------
+% BIBLIOGRAPHY (IEEE)
+% ---------------------------
+\usepackage[backend=biber,style=ieee]{biblatex}
+\addbibresource{documentation.bib}
+
+\definecolor{AcademicGray}{HTML}{6E6E6E}
+\definecolor{AcademicBlack}{HTML}{111111}
+\definecolor{AcademicBlue}{HTML}{1F3A5F}
+\definecolor{AcademicGold}{HTML}{B08D57}
+\definecolor{SoftBlue}{HTML}{5B7FA6}
+\definecolor{SoftGreen}{HTML}{6E9F64}
+\definecolor{SoftRed}{HTML}{C56C6C}
+\definecolor{SoftOrange}{HTML}{D99A4E}
+\definecolor{SoftGray}{HTML}{F5F6F8}
+
+% =============================================================================
+% PROJECT DATA -- fill these in
+% =============================================================================
+\newcommand{\teamname}{Team Name}
+\newcommand{\gametitle}{Pac-Man AI: Your Theme}
+\newcommand{\gamesubtitle}{One sentence that describes your game.}
+\newcommand{\repourl}{https://github.com/your-team/your-repo}
+\newcommand{\docversion}{Sprint 1} % the last sprint included: Sprint 1, 2 or 3 (final)
+% One line per member: Name & e-mail \\
+\newcommand{\members}{%
+    First Member  & first.member@student.utcluj.ro \\
+    Second Member & second.member@student.utcluj.ro \\
+    Third Member  & third.member@student.utcluj.ro \\
+}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=AcademicBlue,
+    citecolor=AcademicBlue,
+    urlcolor=AcademicBlue,
+    pdftitle={\gametitle},
+    pdfauthor={\teamname}
+}
+
+% ---------------------------
+% HEADERS, TITLES, LISTS
+% ---------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\textsf{\nouppercase{\leftmark}}}
+\rhead{\textsf{\teamname}}
+\cfoot{\textsf{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\titleformat{\section}{\Large\bfseries\sffamily\color{AcademicBlack}}{\thesection}{0.75em}{}
+\titleformat{\subsection}{\large\bfseries\sffamily\color{AcademicBlack}}{\thesubsection}{0.75em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\sffamily\color{AcademicBlack}}{\thesubsubsection}{0.75em}{}
+\renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+\setlist[itemize]{leftmargin=1.5em,itemsep=0.25em}
+\setlist[enumerate]{leftmargin=1.7em,itemsep=0.25em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+
+% ---------------------------
+% BOXES AND HELPERS
+% ---------------------------
+% Guidance text: replace it with your own and delete the hint.
+\newcommand{\hint}[1]{{\color{AcademicGray}\itshape #1}}
+% A figure that shows a grey placeholder until the image file exists.
+% \figureorplaceholder{width}{path}{placeholder text}
+\newcommand{\figureorplaceholder}[3]{%
+    \IfFileExists{#2}{\includegraphics[width=#1]{#2}}{%
+        \fbox{\parbox[c][4cm][c]{#1}{\centering\hint{#3}\\[2pt]\hint{(\texttt{#2})}}}}}
+% Terminal commands
+\newtcolorbox{terminal}{
+    colback=black!92, colframe=black!92, boxrule=0pt, arc=0pt,
+    left=8pt, right=8pt, top=6pt, bottom=6pt, boxsep=0pt,
+    before skip=8pt, after skip=8pt,
+    fontupper=\ttfamily\small, colupper=white
+}
+% Highlighted remark, decision or lesson
+\newtcolorbox{keyidea}[1][Key idea]{
+    enhanced, breakable,
+    colback=AcademicGold!8, colframe=AcademicGold, boxrule=0.6pt, arc=2pt,
+    fonttitle=\sffamily\bfseries, coltitle=AcademicBlack, colbacktitle=AcademicGold!35,
+    title={#1}, left=8pt, right=8pt, top=6pt, bottom=6pt
+}
+% Python code
+\setminted[python]{
+    fontsize=\small, bgcolor=black!87, style=monokai,
+    linenos, numbersep=8pt, frame=none, breaklines
+}
+
+
+% =============================================================================
+\begin{document}
+% =============================================================================
+
+% ---------------------------
+% COVER
+% ---------------------------
+\begin{titlepage}
+    \centering
+    \IfFileExists{images/utcn-logo.jpg}{\includegraphics[height=1.5cm]{images/utcn-logo.jpg}\par}{}
+    {\Large\sffamily\textbf{Technical University of Cluj-Napoca}\par}
+    \vspace{0.2cm}
+    {\large Artificial Intelligence\par}
+    \vspace{2cm}
+    \figureorplaceholder{0.6\linewidth}{images/cover.png}{A screenshot of your game}\par
+    \vspace{1.2cm}
+    {\Huge\bfseries\color{AcademicBlack}\gametitle\par}
+    \vspace{0.6cm}
+    {\Large\color{AcademicBlack}\gamesubtitle\par}
+    \vspace{1.2cm}
+    {\large\sffamily\textbf{\teamname}\par}
+    \vspace{0.4cm}
+    \begin{tabular}{ll}
+        \members
+    \end{tabular}\par
+    \vfill
+    Repository: \url{\repourl}\par
+    \vspace{0.2cm}
+    Version: \docversion{} \quad $\cdot$ \quad \today\par
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% =============================================================================
+% Document only what is yours. The rules, the map format, the algorithms and
+% the suggested architecture are in the project description: do not repeat
+% them, refer to them.
+% =============================================================================
+
+% =============================================================================
+\section{Project Theme}
+\label{sec:theme}
+% =============================================================================
+
+\hint{Half a page: the world of your game, its story and characters, and its look. What is Pac-Man, what are the ghosts, what is being eaten?}
+
+\begin{figure}[H]
+    \centering
+    \figureorplaceholder{0.7\linewidth}{images/gameplay.png}{A gameplay screenshot}
+    \caption{Our game.}
+    \label{fig:gameplay}
+\end{figure}
+
+% =============================================================================
+\section{Architecture}
+\label{sec:architecture}
+% =============================================================================
+
+\hint{Your class diagram, as implemented in your project.}
+
+\begin{figure}[H]
+    \centering
+    \figureorplaceholder{0.9\linewidth}{images/class-diagram.png}{Your class diagram}
+    \caption{Class diagram.}
+    \label{fig:classes}
+\end{figure}
+
+% \begin{keyidea}[Our changes to the suggested architecture]
+% \hint{What you changed or added, and why. Write ``None'' if you kept it as suggested.}
+% \end{keyidea}
+
+% =============================================================================
+\section{Maps}
+\label{sec:maps}
+% =============================================================================
+
+\hint{Your default map and any other maps: a screenshot of each, and why the maze is designed the way it is.}
+
+\begin{figure}[H]
+    \centering
+    \figureorplaceholder{0.6\linewidth}{images/map-default.png}{A screenshot of your default map}
+    \caption{The default map.}
+    \label{fig:map}
+\end{figure}
+
+% =============================================================================
+\section{AI Design Decisions}
+\label{sec:ai}
+% =============================================================================
+
+\hint{Only the choices the project description leaves open to you.}
+
+\subsection{Evaluation Function}
+
+\hint{The function, and why every feature and weight is there.}
+\[
+    \mathit{eval}(s) = w_1 \cdot \mathit{score}(s) - w_2 \cdot d_{\text{dot}}(s) + w_3 \cdot d_{\text{ghost}}(s) + \ldots
+\]
+
+\begin{table}[H]
+    \centering
+    \caption{Features of the evaluation function.}
+    \label{tab:features}
+    \begin{tabularx}{\textwidth}{@{}l X r@{}}
+        \toprule
+        \textbf{Feature} & \textbf{Meaning} & \textbf{Weight} \\
+        \midrule
+        $\mathit{score}(s)$ & the game score & \\
+        \hint{\ldots} & & \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{The Game Tree}
+
+\hint{How the sensed ghosts enter the tree, and how ties are broken. Show code only where it explains a decision.}
+
+\begin{minted}{python}
+def alphabeta(state, depth, agent, alpha, beta):
+    ...
+\end{minted}
+
+\subsection{Search Details}
+
+\hint{How your path finders handle a target tile that is not walkable, and the warp tunnel.}
+
+% =============================================================================
+\section{Experiments and Results}
+\label{sec:experiments}
+% =============================================================================
+
+\hint{For each experiment: the setup (map, number of games, seeds, depths, sensing radius), the results, and what you conclude from them.}
+
+\subsection{Search Comparison}
+
+\begin{table}[H]
+    \centering
+    \caption{Search comparison on \hint{N} start/target pairs of the default map (averages).}
+    \label{tab:search}
+    \begin{tabular}{@{}lrrr@{}}
+        \toprule
+        \textbf{Algorithm} & \textbf{Path length} & \textbf{Expanded nodes} & \textbf{Time (ms)} \\
+        \midrule
+        DFS     & & & \\
+        BFS     & & & \\
+        A$^*$   & & & \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\hint{Conclusions.}
+
+\subsection{Agent Comparison}
+
+% \begin{terminal}
+% \$ uv run pacman 
+% \end{terminal}
+
+\begin{table}[H]
+    \centering
+    \caption{Results per Pac-Man agent and ghost algorithm.}
+    \label{tab:results}
+    \begin{tabular}{@{}llrrrr@{}}
+        \toprule
+        \textbf{Pac-Man} & \textbf{Ghosts} & \textbf{Win rate} & \textbf{Score} & \textbf{Dots} & \textbf{Decision (ms)} \\
+        \midrule
+        Reflex  & DFS & & & & \\
+        \hint{\ldots} & & & & & \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \figureorplaceholder{0.8\linewidth}{images/expanded-nodes.png}{A chart, e.g. expanded nodes per decision, Minimax vs Alpha-Beta}
+    \caption{Expanded nodes per decision.}
+    \label{fig:nodes}
+\end{figure}
+
+\hint{Conclusions.}
+
+% =============================================================================
+\section{User Guide}
+\label{sec:guide}
+% =============================================================================
+
+\begin{terminal}
+\$ git clone \repourl\\
+\$ cd your-repo\\
+\$ uv sync\\
+\$ uv run pacman
+\end{terminal}
+
+\begin{table}[H]
+    \centering
+    \caption{Controls.}
+    \label{tab:controls}
+    \begin{tabular}{@{}ll@{}}
+        \toprule
+        \textbf{Key or control} & \textbf{Action} \\
+        \midrule
+        Arrows & Move Pac-Man (manual mode) \\
+        \hint{\ldots} & \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+% =============================================================================
+\section{Team}
+\label{sec:team}
+% =============================================================================
+
+\begin{table}[H]
+    \centering
+    \caption{Who did what.}
+    \label{tab:team}
+    \begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}X l@{}}
+        \toprule
+        \textbf{Member} & \textbf{Main areas} & \textbf{Stories} \\
+        \midrule
+        \hint{name} & \hint{e.g. maze and map loading, A$^*$, Minimax} & \hint{US1.1, US2.3, US3.3} \\
+        \hint{name} & & \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+% =============================================================================
+\section{Conclusions}
+\label{sec:conclusions}
+% =============================================================================
+
+\hint{Limitations, bonus features (and where to see them in the game), and what you would improve.}
+
+% ---------------------------------------------------------------------------------
+% References and appendix
+% ---------------------------------------------------------------------------------
+\newpage
+\nocite{pittman2015dossier, pygame}
+\printbibliography[heading=bibintoc,title={References}]
+
+\appendix
+\section{Assets}
+\label{app:assets}
+
+\begin{table}[H]
+    \centering
+    \caption{Assets, their sources and licences.}
+    \label{tab:assets}
+    \begin{tabularx}{\textwidth}{@{}l X l@{}}
+        \toprule
+        \textbf{File} & \textbf{Source} & \textbf{Licence} \\
+        \midrule
+        \texttt{sprites/pacman.png} & \hint{own work, or URL} & \hint{e.g. CC0} \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\end{document}
