@@ -22,6 +22,18 @@ PINKY_RELEASE_DOTS: int = 0
 INKY_RELEASE_DOTS: int = 30
 CLYDE_RELEASE_DOTS: int = 60
 
+# Post-Death Ghost House Release (Arcade staggered release)
+POST_DEATH_RELEASE_DELAYS: dict[int, float] = {
+    2: 1.0,  # Pinky leaves after 1.0s
+    3: 3.5,  # Inky leaves after 3.5s
+    4: 6.0,  # Clyde leaves after 6.0s
+}
+POST_DEATH_RELEASE_DOTS: dict[int, int] = {
+    2: 7,    # Pinky leaves after 7 dots eaten post-death
+    3: 17,   # Inky leaves after 17 dots eaten post-death
+    4: 32,   # Clyde leaves after 32 dots eaten post-death
+}
+
 # Mode Timers & Schedules (in seconds)
 # Sequence: Scatter -> Chase -> Scatter -> Chase -> ...
 SCATTER_CHASE_SCHEDULE: list[tuple[str, float]] = [

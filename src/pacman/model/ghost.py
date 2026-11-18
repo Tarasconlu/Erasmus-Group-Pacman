@@ -80,6 +80,7 @@ class Ghost:
         self.path: list[Tile] = []
         self.last_expanded_nodes: int = 0
         self.last_search_time_ms: float = 0.0
+        self.house_timer: float = 0.0
 
     @property
     def speed(self) -> float:
@@ -99,6 +100,7 @@ class Ghost:
         self.path = []
         self.target_tile = self.scatter_corner
         self.last_expanded_nodes = 0
+        self.house_timer = 0.0
 
         if self.ghost_id == 1:
             self.state = GhostState.SCATTER
@@ -115,6 +117,16 @@ class Ghost:
             self.next_tile = None
             self.path = []
 
-    def can_leave_house(self, dots_eaten: int) -> bool:
-        """Check if this ghost has met its dot threshold to exit the house."""
-        return self.state == GhostState.IN_HOUSE and dots_eaten >= self.release_dots
+    def can_leave_house(self, dots_eaten: int, is_post_death: bool = False, dots_since_death: int = 0) -> bool:
+        """Check if this ghost has met its release criteria to exit the house."""
+        if self.state != GhostState.IN_HOUSE:
+            return False
+
+        if not is_post_death:
+            # Initial game start: use standard dot release limits (0, 30, 60)
+            return dots_eaten >= self.release_dots
+
+        # Post-death respawn: staggered timer or dots since respawn (Arcade rules)
+        delay = config.POST_DEATH_RELEASE_DELAYS.get(self.ghost_id, 0.0)
+        req_dots = config.POST_DEATH_RELEASE_DOTS.get(self.ghost_id, 0)
+        return self.house_timer >= delay or dots_since_death >= req_dots

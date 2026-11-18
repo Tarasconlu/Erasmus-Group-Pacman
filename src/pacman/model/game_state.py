@@ -39,6 +39,8 @@ class GameState:
         self.energizers: set[Tile] = set(maze.initial_energizers)
         self.total_food: int = len(self.dots) + len(self.energizers)
         self.dots_eaten: int = 0
+        self.is_post_death: bool = False
+        self.dots_since_death: int = 0
 
         # Fruit state
         self.fruit_active: bool = False
@@ -138,6 +140,8 @@ class GameState:
         self.dots = set(self.maze.initial_dots)
         self.energizers = set(self.maze.initial_energizers)
         self.dots_eaten = 0
+        self.is_post_death = False
+        self.dots_since_death = 0
         self.fruit_active = False
         self.fruit_timer = 0.0
         self.fruit_events_triggered.clear()
@@ -164,7 +168,9 @@ class GameState:
         for g in self.ghosts:
             g.reset()
 
-        # Reset scatter schedule after each respawn
+        # Reset scatter schedule after each respawn and activate arcade post-death staggered release
+        self.is_post_death = True
+        self.dots_since_death = 0
         self.schedule_index = 0
         self.global_mode = self.mode_schedule[0][0]  # "SCATTER"
         self.mode_timer = self.mode_schedule[0][1]   # 7.0 seconds
@@ -235,6 +241,8 @@ class GameState:
             self.dots.remove(pac_tile)
             self.score += config.SCORE_DOT
             self.dots_eaten += 1
+            if self.is_post_death:
+                self.dots_since_death += 1
             self.events.append("dot1" if self.dots_eaten % 2 == 0 else "dot2")
 
             # Fruit spawn thresholds (70 & 170 dots)
@@ -279,7 +287,12 @@ class GameState:
         for ghost in self.ghosts:
             # 1. House release check
             if ghost.state == GhostState.IN_HOUSE:
-                if ghost.can_leave_house(self.dots_eaten):
+                ghost.house_timer += dt
+                # Gentle vertical bobbing while waiting inside house
+                ghost.y = float(ghost.start_tile[1]) + 0.25 * math.sin(ghost.house_timer * 6.0)
+                ghost.x = float(ghost.start_tile[0])
+
+                if ghost.can_leave_house(self.dots_eaten, is_post_death=self.is_post_death, dots_since_death=self.dots_since_death):
                     # Exit house: target the tile right outside the door
                     ghost.state = GhostState.SCATTER if self.global_mode == "SCATTER" else GhostState.CHASE
                     start_out = self.maze.ghost_starts[1]
