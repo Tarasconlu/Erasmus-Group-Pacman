@@ -37,7 +37,7 @@ class Renderer:
         self.font = pygame.font.SysFont("monospace", 16, bold=True)
         self.big_font = pygame.font.SysFont("monospace", 28, bold=True)
 
-    def draw(self, screen: pygame.Surface, state: GameState) -> None:
+    def draw(self, screen: pygame.Surface, state: GameState, is_muted: bool = False) -> None:
         """Render the complete frame."""
         screen.fill(COLOR_BG)
 
@@ -50,10 +50,10 @@ class Renderer:
         # 3. Draw Pac-Man
         self._draw_pacman(screen, state)
 
-        # 4. Draw HUD (Score, Lives, Timers)
-        self._draw_hud(screen, state)
+        # 4. Draw HUD (Score, Lives, Timers, Mute status)
+        self._draw_hud(screen, state, is_muted)
 
-        # 5. Draw Overlays (Paused, Victory)
+        # 5. Draw Overlays (Start Screen, Paused, Victory)
         self._draw_overlays(screen, state)
 
     def _draw_maze(self, screen: pygame.Surface, state: GameState) -> None:
@@ -167,8 +167,8 @@ class Renderer:
 
             pygame.draw.polygon(screen, COLOR_PACMAN, points)
 
-    def _draw_hud(self, screen: pygame.Surface, state: GameState) -> None:
-        """Render HUD bar with Score, Lives and Clock."""
+    def _draw_hud(self, screen: pygame.Surface, state: GameState, is_muted: bool = False) -> None:
+        """Render HUD bar with Score, Lives, Clock and Sound status."""
         hud_rect = pygame.Rect(0, 0, screen.get_width(), self.hud_height)
         pygame.draw.rect(screen, (10, 10, 15), hud_rect)
         pygame.draw.line(screen, (50, 50, 70), (0, self.hud_height - 1), (screen.get_width(), self.hud_height - 1))
@@ -180,15 +180,21 @@ class Renderer:
         # Food Remaining
         remaining = len(state.dots) + len(state.energizers)
         food_surf = self.font.render(f"FOOD: {remaining}/{state.total_food}", True, (180, 180, 200))
-        screen.blit(food_surf, (screen.get_width() // 2 - 60, 15))
+        screen.blit(food_surf, (screen.get_width() // 2 - 110, 15))
+
+        # Sound Mute Status
+        snd_text = "MUTED" if is_muted else "SND:ON"
+        snd_color = (255, 100, 100) if is_muted else (100, 220, 100)
+        snd_surf = self.font.render(snd_text, True, snd_color)
+        screen.blit(snd_surf, (screen.get_width() // 2 + 35, 15))
 
         # Fruit Timer Indicator
         if state.fruit_active:
-            fruit_txt = self.font.render(f"FRUIT: {state.fruit_timer:4.1f}s", True, (255, 80, 100))
-            screen.blit(fruit_txt, (screen.get_width() // 2 + 70, 15))
+            fruit_txt = self.font.render(f"FRUIT: {state.fruit_timer:3.1f}s", True, (255, 80, 100))
+            screen.blit(fruit_txt, (screen.get_width() // 2 + 115, 15))
 
         # Lives (Mini Pac-Man icons)
-        lives_x = screen.get_width() - 110
+        lives_x = screen.get_width() - 95
         lives_lbl = self.font.render("LIVES:", True, COLOR_TEXT)
         screen.blit(lives_lbl, (lives_x - 65, 15))
 
@@ -199,10 +205,27 @@ class Renderer:
             pygame.draw.circle(screen, COLOR_PACMAN, (lx, ly), mini_radius)
 
     def _draw_overlays(self, screen: pygame.Surface, state: GameState) -> None:
-        """Draw Pause or Victory banners."""
+        """Draw Start Screen, Pause or Victory banners."""
         w, h = screen.get_width(), screen.get_height()
 
-        if state.is_paused:
+        if not state.is_started:
+            overlay = pygame.Surface((w, h), pygame.SRCALPHA)
+            overlay.fill((0, 0, 0, 200))
+            screen.blit(overlay, (0, 0))
+
+            title = self.big_font.render("PAC-MAN AI", True, COLOR_PACMAN)
+            sub = self.big_font.render("READY!", True, COLOR_WIN_GOLD)
+            prompt = self.font.render("Press SPACE to Start", True, (255, 255, 255))
+            ctrl1 = self.font.render("Move: Arrow Keys or ZQSD", True, (180, 180, 180))
+            ctrl2 = self.font.render("Space: Pause | M: Mute | R: Restart", True, (140, 140, 160))
+
+            screen.blit(title, (w // 2 - title.get_width() // 2, h // 2 - 100))
+            screen.blit(sub, (w // 2 - sub.get_width() // 2, h // 2 - 40))
+            screen.blit(prompt, (w // 2 - prompt.get_width() // 2, h // 2 + 20))
+            screen.blit(ctrl1, (w // 2 - ctrl1.get_width() // 2, h // 2 + 70))
+            screen.blit(ctrl2, (w // 2 - ctrl2.get_width() // 2, h // 2 + 100))
+
+        elif state.is_paused:
             overlay = pygame.Surface((w, h), pygame.SRCALPHA)
             overlay.fill((0, 0, 0, 160))
             screen.blit(overlay, (0, 0))

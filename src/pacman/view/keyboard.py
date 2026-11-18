@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from pacman.model.game_state import GameState
+    from pacman.view.sound import SoundManager
 
 
 class KeyboardController:
@@ -28,12 +29,20 @@ class KeyboardController:
             pygame.K_d: "RIGHT",
         }
 
-    def handle_event(self, event: pygame.event.Event, state: GameState) -> None:
+    def handle_event(self, event: pygame.event.Event, state: GameState, sound_mgr: SoundManager | None = None) -> None:
         """Process keyboard events."""
         if event.type == pygame.KEYDOWN:
-            # Pause toggle (Space)
+            # Mute toggle (M)
+            if event.key == pygame.K_m and sound_mgr is not None:
+                sound_mgr.toggle_mute()
+                return
+
+            # Start / Pause toggle (Space)
             if event.key == pygame.K_SPACE:
-                state.toggle_pause()
+                if not state.is_started:
+                    state.start_game()
+                else:
+                    state.toggle_pause()
                 return
 
             # Restart (R)
@@ -41,7 +50,9 @@ class KeyboardController:
                 state.restart()
                 return
 
-            # Direction steering
+            # Direction steering (also starts game if on start screen)
             if event.key in self.key_map:
+                if not state.is_started:
+                    state.start_game()
                 direction = self.key_map[event.key]
                 state.pacman.set_desired_direction(direction)

@@ -37,12 +37,23 @@ class GameState:
         self.clock: float = 0.0  # elapsed game time in seconds
 
         # Game status flags
+        self.is_started: bool = False
         self.is_paused: bool = False
         self.is_won: bool = False
         self.is_lost: bool = False
 
+        # Audio / simulation events queue
+        self.events: list[str] = []
+
+    def start_game(self) -> None:
+        """Start the game from the title screen (US1.5)."""
+        self.is_started = True
+
     def toggle_pause(self) -> None:
         """Toggle pause state (US0.0)."""
+        if not self.is_started:
+            self.start_game()
+            return
         if not self.is_won and not self.is_lost:
             self.is_paused = not self.is_paused
 
@@ -58,13 +69,15 @@ class GameState:
         self.score = 0
         self.lives = config.INITIAL_LIVES
         self.clock = 0.0
+        self.is_started = True
         self.is_paused = False
         self.is_won = False
         self.is_lost = False
+        self.events.clear()
 
     def update(self, dt: float) -> None:
         """Advance the game simulation by dt seconds."""
-        if self.is_paused or self.is_won or self.is_lost:
+        if not self.is_started or self.is_paused or self.is_won or self.is_lost:
             return
 
         self.clock += dt
@@ -78,6 +91,7 @@ class GameState:
             self.dots.remove(pac_tile)
             self.score += config.SCORE_DOT
             self.dots_eaten += 1
+            self.events.append("dot1" if self.dots_eaten % 2 == 0 else "dot2")
 
             # Check fruit spawn thresholds (at 70 and 170 dots, for 9s)
             if self.dots_eaten == config.FRUIT_FIRST_DOT_COUNT and 1 not in self.fruit_events_triggered:
@@ -93,6 +107,7 @@ class GameState:
         if pac_tile in self.energizers:
             self.energizers.remove(pac_tile)
             self.score += config.SCORE_ENERGIZER
+            self.events.append("energizer")
 
         # 4. Update fruit timer and check fruit collection (+100 pts)
         if self.fruit_active:
@@ -100,6 +115,7 @@ class GameState:
                 self.score += config.SCORE_FRUIT
                 self.fruit_active = False
                 self.fruit_timer = 0.0
+                self.events.append("fruit")
             else:
                 self.fruit_timer -= dt
                 if self.fruit_timer <= 0.0:
@@ -107,8 +123,9 @@ class GameState:
                     self.fruit_timer = 0.0
 
         # 5. Check win condition (all dots and energizers eaten)
-        if len(self.dots) == 0 and len(self.energizers) == 0:
+        if len(self.dots) == 0 and len(self.energizers) == 0 and not self.is_won:
             self.is_won = True
+            self.events.append("win")
 
     def legal_actions(self, agent: int = 0) -> list[str]:
         """Return legal direction names for the given agent."""

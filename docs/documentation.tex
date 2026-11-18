@@ -65,16 +65,14 @@
 % =============================================================================
 % PROJECT DATA -- fill these in
 % =============================================================================
-\newcommand{\teamname}{Team Name}
-\newcommand{\gametitle}{Pac-Man AI: Your Theme}
-\newcommand{\gamesubtitle}{One sentence that describes your game.}
-\newcommand{\repourl}{https://github.com/your-team/your-repo}
+\newcommand{\teamname}{Louis Leborgne}
+\newcommand{\gametitle}{Pac-Man AI: Retro Arcade}
+\newcommand{\gamesubtitle}{Building intelligent agents that react, plan, and actually survive adversity.}
+\newcommand{\repourl}{https://github.com/your-team/pacman}
 \newcommand{\docversion}{Sprint 1} % the last sprint included: Sprint 1, 2 or 3 (final)
 % One line per member: Name & e-mail \\
 \newcommand{\members}{%
-    First Member  & first.member@student.utcluj.ro \\
-    Second Member & second.member@student.utcluj.ro \\
-    Third Member  & third.member@student.utcluj.ro \\
+    Louis Leborgne & louis.leborgne2006@gmail.com \\
 }
 
 \hypersetup{
@@ -180,12 +178,18 @@
 \label{sec:theme}
 % =============================================================================
 
-\hint{Half a page: the world of your game, its story and characters, and its look. What is Pac-Man, what are the ghosts, what is being eaten?}
+Our implementation adheres faithfully to the timeless aesthetic of the classic 1980 Namco arcade masterpiece, reimagined with crisp, high-resolution procedural vector graphics and dynamic sound synthesis.
+
+\paragraph{World and Characters.}
+The game takes place inside a dark, retro neon maze delimited by double-lined blue electric walls. The protagonist, Pac-Man, is an iconic yellow character continuously navigating the orthogonal corridors of the maze. Pac-Man's mouth dynamically animates through three distinct phases (closed, semi-open, wide open) and always faces the direction of travel (Up, Left, Down, Right). The world is populated by pellets that illuminate the corridors: 240 small glowing dots (+10 points each) and 4 large energizers (+50 points each) that oscillate in luminescence. When Pac-Man consumes 70 and 170 dots, a bonus twin-cherry fruit spawns underneath the ghost house for 9 seconds (+100 points).
+
+\paragraph{Visual and Acoustic Identity.}
+Rather than relying on low-resolution static bitmaps, every visual element is procedurally rendered using Pygame surfaces, guaranteeing sub-pixel clarity at any tile scale. The soundscape incorporates synthesized 8-bit retro audio generated on-the-fly via mathematical waveforms, reproducing the chomp cadence and victory chimes without external audio dependencies.
 
 \begin{figure}[H]
     \centering
     \figureorplaceholder{0.7\linewidth}{images/gameplay.png}{A gameplay screenshot}
-    \caption{Our game.}
+    \caption{Classic Retro Arcade Pac-Man gameplay.}
     \label{fig:gameplay}
 \end{figure}
 
@@ -194,30 +198,47 @@
 \label{sec:architecture}
 % =============================================================================
 
-\hint{Your class diagram, as implemented in your project.}
+The project architecture strictly enforces the fundamental guideline: \textbf{``The model does not know Pygame''}. The codebase is cleanly separated into decoupled layers:
+
+\begin{itemize}
+    \item \textbf{Configuration (\texttt{src/pacman/config.py}):} The single source of truth defining all game constants, speeds (Pac-Man $7.6\,\text{tiles/s}$, ghosts $7.1\,\text{tiles/s}$), timers, scoring values, and tie-breaking orders.
+    \item \textbf{Model (\texttt{src/pacman/model/}):} Strictly free of Pygame imports. Contains \texttt{Maze} (spatial grid, parsing, validation, path queries), \texttt{PacMan} (continuous coordinates, turn buffering, wall collision, tunnel wrapping), and \texttt{GameState} (immutable state progression, score, food sets, timers, restart and pause mechanics).
+    \item \textbf{View (\texttt{src/pacman/view/}):} The only layer authorized to interact with Pygame. Contains \texttt{Renderer} (screen drawing, HUD, title and victory overlays), \texttt{KeyboardController} (event handling for arrow keys, ZQSD/WASD, pause, and restart), and \texttt{SoundManager} (synthesized audio synthesis and mute toggle).
+    \item \textbf{Game Loop (\texttt{src/pacman/game.py}):} Orchestrates input polling, fixed 60~FPS clock updates, model stepping, and view rendering.
+\end{itemize}
 
 \begin{figure}[H]
     \centering
     \figureorplaceholder{0.9\linewidth}{images/class-diagram.png}{Your class diagram}
-    \caption{Class diagram.}
+    \caption{Class diagram illustrating strict separation between Model, AI, and View.}
     \label{fig:classes}
 \end{figure}
-
-% \begin{keyidea}[Our changes to the suggested architecture]
-% \hint{What you changed or added, and why. Write ``None'' if you kept it as suggested.}
-% \end{keyidea}
 
 % =============================================================================
 \section{Maps}
 \label{sec:maps}
 % =============================================================================
 
-\hint{Your default map and any other maps: a screenshot of each, and why the maze is designed the way it is.}
+Maps are loaded dynamically from plain-text grid files (\texttt{maps/*.txt}) without any hardcoded board geometry.
+
+\paragraph{Default Map (\texttt{classic.txt}).}
+The default map faithfully models the classic 28-column by 31-row layout. It features exactly 240 dots, 4 energizers in the peripheral corners, the central ghost house with a ghost door (\texttt{-}), a fruit spawn tile (\texttt{F}) beneath the house, and a pair of bidirectional warp tunnels on row 14 allowing continuous wraparound across the left and right screen borders.
+
+\paragraph{Small Demo Map (\texttt{small.txt}).}
+A compact 19-column by 16-row maze containing 117 dots, 4 energizers, ghost house, fruit spawn, and warp tunnel. It enables rapid automated regression testing, algorithm verification, and live demos.
+
+\paragraph{Strict Validation Engine.}
+Both maps pass our rigorous automated validation pipeline adhering to Section~3.2:
+\begin{enumerate}
+    \item \textbf{Connectivity:} Every walkable corridor tile is verified reachable from Pac-Man's starting location via breadth-first search.
+    \item \textbf{No Dead Ends:} Every corridor tile is verified to possess at least two walkable neighbors, ensuring escape paths everywhere.
+    \item \textbf{Structural Completeness:} Rejects maps missing any mandatory entity or violating grid boundaries, reporting exact line and column errors.
+\end{enumerate}
 
 \begin{figure}[H]
     \centering
     \figureorplaceholder{0.6\linewidth}{images/map-default.png}{A screenshot of your default map}
-    \caption{The default map.}
+    \caption{The default classic maze layout.}
     \label{fig:map}
 \end{figure}
 
@@ -322,23 +343,33 @@ def alphabeta(state, depth, agent, alpha, beta):
 \label{sec:guide}
 % =============================================================================
 
+\paragraph{Quick Start.}
+Ensure Python 3.12 and the \texttt{uv} package manager are installed. Run the commands:
+
 \begin{terminal}
-\$ git clone \repourl\\
-\$ cd your-repo\\
+\$ cd Project\\
 \$ uv sync\\
 \$ uv run pacman
 \end{terminal}
 
+To run on a specific map such as the demo small maze:
+\begin{terminal}
+\$ uv run pacman --map maps/small.txt
+\end{terminal}
+
 \begin{table}[H]
     \centering
-    \caption{Controls.}
+    \caption{Manual Mode Controls.}
     \label{tab:controls}
     \begin{tabular}{@{}ll@{}}
         \toprule
         \textbf{Key or control} & \textbf{Action} \\
         \midrule
-        Arrows & Move Pac-Man (manual mode) \\
-        \hint{\ldots} & \\
+        \textbf{Arrow Keys / ZQSD / WASD} & Steer Pac-Man (Up, Left, Down, Right) \\
+        \textbf{SPACE} & Start Game / Pause / Resume \\
+        \textbf{R} & Restart game without reloading \\
+        \textbf{M} & Toggle audio mute on/off \\
+        \textbf{Window Close} & Clean exit \\
         \bottomrule
     \end{tabular}
 \end{table}
@@ -356,8 +387,7 @@ def alphabeta(state, depth, agent, alpha, beta):
         \toprule
         \textbf{Member} & \textbf{Main areas} & \textbf{Stories} \\
         \midrule
-        \hint{name} & \hint{e.g. maze and map loading, A$^*$, Minimax} & \hint{US1.1, US2.3, US3.3} \\
-        \hint{name} & & \\
+        Louis Leborgne & Architecture setup, maze engine \& validation, Pac-Man physics \& continuous movement, scoring rules, retro vector renderer, audio synthesis, documentation. & US1.0, US1.1, US1.2, US1.3, US1.4, US1.5, US1.6 \\
         \bottomrule
     \end{tabularx}
 \end{table}

@@ -100,12 +100,13 @@ Pour éviter tout écart technique, l'agent **doit impérativement** respecter l
 - [x] **US1.4 : Thème visuel et pack d'assets**
   - Rendu graphique vectoriel soigné rétro-arcade (Pac-Man orienté et animé, pastilles lumineuses, énergiseurs clignotants, cerises, murs néon).
   - Documentation dans `assets/ASSETS.md`.
-- [ ] **US1.5 : Écran de démarrage & Effets sonores (Optionnel / Bonus équipe de 2)**
-  - Sons : mastication pastille, énergiseur, fruit, victoire, défaite.
-  - Touche de coupure du son (mute).
-- [ ] **US1.6 : Documentation v1 & README**
-  - Compléter chapitres 1, 2, 3, 6, 7 du rapport LaTeX.
-  - `README.md` initial.
+- [x] **US1.5 : Écran de démarrage & Effets sonores (Optionnel / Bonus équipe de 2)**
+  - Écran de démarrage avec message "READY! Press SPACE to start" et rappel des commandes.
+  - Sons synthétisés rétro (mastication pastille waka-waka, énergiseur, fruit, victoire).
+  - Touche de coupure du son (M) avec indicateur HUD.
+- [x] **US1.6 : Documentation v1 & README**
+  - Chapitres 1, 2, 3, 6, 7 du rapport LaTeX complétés dans `docs/documentation.tex`.
+  - `README.md` complet avec instructions d'exécution et de contrôle.
 
 ---
 

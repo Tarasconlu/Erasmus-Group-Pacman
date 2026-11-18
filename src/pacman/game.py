@@ -11,6 +11,7 @@ from pacman.model.maze import Maze
 from pacman.model.game_state import GameState
 from pacman.view.renderer import Renderer
 from pacman.view.keyboard import KeyboardController
+from pacman.view.sound import SoundManager
 
 
 class Game:
@@ -27,9 +28,10 @@ class Game:
         self.maze = Maze.load(map_file)
         self.state = GameState(self.maze)
 
-        # View and controller
+        # View, audio and controller
         self.renderer = Renderer(tile_size=self.tile_size, hud_height=self.hud_height)
         self.controller = KeyboardController()
+        self.sound_manager = SoundManager()
 
         # Display surface
         window_width = self.maze.width * self.tile_size
@@ -54,13 +56,18 @@ class Game:
                 if event.type == pygame.QUIT:
                     self.is_running = False
                 else:
-                    self.controller.handle_event(event, self.state)
+                    self.controller.handle_event(event, self.state, self.sound_manager)
 
             # Update game logic
             self.state.update(dt)
 
+            # Dispatch sound events
+            while self.state.events:
+                evt = self.state.events.pop(0)
+                self.sound_manager.play(evt)
+
             # Render frame
-            self.renderer.draw(self.screen, self.state)
+            self.renderer.draw(self.screen, self.state, is_muted=self.sound_manager.muted)
             pygame.display.flip()
 
         pygame.quit()
