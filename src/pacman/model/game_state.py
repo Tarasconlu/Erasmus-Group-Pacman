@@ -1,13 +1,26 @@
 """Game state and simulation model.
 
-Encapsulates all dynamic state of a running Pac-Man game.
+Encapsulates all dynamic state of a running Pac-Man game, including ghosts,
+timers, scoring, and search integration.
 CRITICAL: Never import pygame in this module.
 """
 from __future__ import annotations
 import copy
-from typing import TYPE_CHECKING
+import math
+import random
+import time
+from typing import TYPE_CHECKING, Optional
 from pacman import config
-from pacman.model.pacman import PacMan, DIRECTIONS
+from pacman.model.pacman import PacMan, DIRECTIONS, OPPOSITE_DIRECTIONS
+from pacman.model.ghost import Ghost, GhostState
+from pacman.model.personalities import (
+    BlinkyPersonality,
+    PinkyPersonality,
+    InkyPersonality,
+    ClydePersonality,
+)
+from pacman.search.astar import AStarPathFinder
+from pacman.search.pathfinder import PathFinder
 
 if TYPE_CHECKING:
     from pacman.model.maze import Maze, Tile
@@ -16,9 +29,10 @@ if TYPE_CHECKING:
 class GameState:
     """The central state model representing the game at any moment."""
 
-    def __init__(self, maze: Maze):
+    def __init__(self, maze: Maze, pathfinder: Optional[PathFinder] = None):
         self.maze = maze
         self.pacman = PacMan(maze.pacman_start, config.PACMAN_SPEED)
+        self.pathfinder: PathFinder = pathfinder if pathfinder is not None else AStarPathFinder()
 
         # Collectibles
         self.dots: set[Tile] = set(maze.initial_dots)
@@ -34,7 +48,17 @@ class GameState:
         # Score, lives, clock
         self.score: int = 0
         self.lives: int = config.INITIAL_LIVES
-        self.clock: float = 0.0  # elapsed game time in seconds
+        self.clock: float = 0.0
+
+        # Global mode timer (Scatter / Chase schedule from Table 6)
+        self.mode_schedule = config.SCATTER_CHASE_SCHEDULE
+        self.schedule_index: int = 0
+        self.mode_timer: float = self.mode_schedule[0][1]
+        self.global_mode: str = self.mode_schedule[0][0]  # "SCATTER" or "CHASE"
+
+        # Frightened state tracking
+        self.frightened_timer: float = 0.0
+        self.frightened_ghosts_eaten: int = 0
 
         # Game status flags
         self.is_started: bool = False
@@ -45,8 +69,56 @@ class GameState:
         # Audio / simulation events queue
         self.events: list[str] = []
 
+        # Initialize the 4 ghosts
+        self.ghosts: list[Ghost] = self._create_ghosts()
+
+    def _create_ghosts(self) -> list[Ghost]:
+        """Instantiate the 4 canonical ghosts with their personalities."""
+        w, h = self.maze.width, self.maze.height
+        ghosts = [
+            Ghost(
+                ghost_id=0,
+                name="Blinky",
+                start_tile=self.maze.ghost_starts[0],
+                scatter_corner=(w - 2, 0),
+                release_dots=config.PINKY_RELEASE_DOTS,  # 0
+                personality=BlinkyPersonality(),
+            ),
+            Ghost(
+                ghost_id=1,
+                name="Pinky",
+                start_tile=self.maze.ghost_starts[1],
+                scatter_corner=(1, 0),
+                release_dots=config.PINKY_RELEASE_DOTS,  # 0
+                personality=PinkyPersonality(),
+            ),
+            Ghost(
+                ghost_id=2,
+                name="Inky",
+                start_tile=self.maze.ghost_starts[2],
+                scatter_corner=(w - 2, h - 1),
+                release_dots=config.INKY_RELEASE_DOTS,  # 30
+                personality=InkyPersonality(),
+            ),
+            Ghost(
+                ghost_id=3,
+                name="Clyde",
+                start_tile=self.maze.ghost_starts[3],
+                scatter_corner=(1, h - 1),
+                release_dots=config.CLYDE_RELEASE_DOTS,  # 60
+                personality=ClydePersonality(),
+            ),
+        ]
+        return ghosts
+
+    def set_pathfinder(self, pf: PathFinder) -> None:
+        """Dynamically switch pathfinding strategy for all ghosts (US2.6)."""
+        self.pathfinder = pf
+        for g in self.ghosts:
+            g.path = []
+
     def start_game(self) -> None:
-        """Start the game from the title screen (US1.5)."""
+        """Start the game from the title screen."""
         self.is_started = True
 
     def toggle_pause(self) -> None:
@@ -60,40 +132,105 @@ class GameState:
     def restart(self) -> None:
         """Reset the game state to play again without restarting the program."""
         self.pacman.reset()
+        for g in self.ghosts:
+            g.reset()
+
         self.dots = set(self.maze.initial_dots)
         self.energizers = set(self.maze.initial_energizers)
         self.dots_eaten = 0
         self.fruit_active = False
         self.fruit_timer = 0.0
         self.fruit_events_triggered.clear()
+
         self.score = 0
         self.lives = config.INITIAL_LIVES
         self.clock = 0.0
+
+        self.schedule_index = 0
+        self.mode_timer = self.mode_schedule[0][1]
+        self.global_mode = self.mode_schedule[0][0]
+        self.frightened_timer = 0.0
+        self.frightened_ghosts_eaten = 0
+
         self.is_started = True
         self.is_paused = False
         self.is_won = False
         self.is_lost = False
         self.events.clear()
 
+    def reset_positions_after_death(self) -> None:
+        """Reset Pac-Man and ghosts to spawn positions after losing a life."""
+        self.pacman.reset()
+        for g in self.ghosts:
+            g.reset()
+        self.events.append("loss")
+
     def update(self, dt: float) -> None:
-        """Advance the game simulation by dt seconds."""
+        """Advance the simulation by dt seconds."""
         if not self.is_started or self.is_paused or self.is_won or self.is_lost:
             return
 
         self.clock += dt
 
-        # 1. Update Pac-Man motion
+        # 1. Update Mode Timers (Scatter/Chase schedule)
+        self._update_mode_timers(dt)
+
+        # 2. Update Pac-Man motion & food consumption
+        self._update_pacman(dt)
+
+        # 3. Update Ghosts release, navigation and movement
+        self._update_ghosts(dt)
+
+        # 4. Check Collisions between Pac-Man and Ghosts
+        self._check_collisions()
+
+        # 5. Check Win Condition
+        if len(self.dots) == 0 and len(self.energizers) == 0 and not self.is_won:
+            self.is_won = True
+            self.events.append("win")
+
+    def _update_mode_timers(self, dt: float) -> None:
+        """Handle Scatter/Chase schedule transitions and Frightened countdown."""
+        # Frightened timer countdown
+        if self.frightened_timer > 0.0:
+            self.frightened_timer -= dt
+            if self.frightened_timer <= 0.0:
+                self.frightened_timer = 0.0
+                # Frightened ended: revert ghosts to current global mode (no reverse)
+                for g in self.ghosts:
+                    if g.state == GhostState.FRIGHTENED:
+                        g.state = GhostState.SCATTER if self.global_mode == "SCATTER" else GhostState.CHASE
+            return  # Mode timer is paused during frightened state!
+
+        # Regular Scatter/Chase schedule
+        if self.mode_timer != float("inf"):
+            self.mode_timer -= dt
+            if self.mode_timer <= 0.0:
+                self.schedule_index = min(self.schedule_index + 1, len(self.mode_schedule) - 1)
+                new_mode, duration = self.mode_schedule[self.schedule_index]
+                self.global_mode = new_mode
+                self.mode_timer = duration
+
+                # State change: ghosts in Chase or Scatter reverse immediately!
+                target_state = GhostState.SCATTER if new_mode == "SCATTER" else GhostState.CHASE
+                for g in self.ghosts:
+                    if g.state in (GhostState.SCATTER, GhostState.CHASE):
+                        g.state = target_state
+                        g.reverse()
+
+    def _update_pacman(self, dt: float) -> None:
+        """Advance Pac-Man and process eating events."""
         self.pacman.update(dt, self.maze)
         pac_tile = self.pacman.tile
 
-        # 2. Check eating a dot (+10 pts)
+        # Eat dot (+10)
         if pac_tile in self.dots:
             self.dots.remove(pac_tile)
             self.score += config.SCORE_DOT
             self.dots_eaten += 1
             self.events.append("dot1" if self.dots_eaten % 2 == 0 else "dot2")
 
-            # Check fruit spawn thresholds (at 70 and 170 dots, for 9s)
+            # Fruit spawn thresholds (70 & 170 dots)
             if self.dots_eaten == config.FRUIT_FIRST_DOT_COUNT and 1 not in self.fruit_events_triggered:
                 self.fruit_active = True
                 self.fruit_timer = config.FRUIT_DURATION
@@ -103,13 +240,21 @@ class GameState:
                 self.fruit_timer = config.FRUIT_DURATION
                 self.fruit_events_triggered.add(2)
 
-        # 3. Check eating an energizer (+50 pts)
+        # Eat energizer (+50)
         if pac_tile in self.energizers:
             self.energizers.remove(pac_tile)
             self.score += config.SCORE_ENERGIZER
             self.events.append("energizer")
 
-        # 4. Update fruit timer and check fruit collection (+100 pts)
+            # Trigger Frightened state (6 seconds, resets consecutive eaten ghosts)
+            self.frightened_timer = config.FRIGHTENED_DURATION
+            self.frightened_ghosts_eaten = 0
+            for g in self.ghosts:
+                if g.state in (GhostState.CHASE, GhostState.SCATTER):
+                    g.state = GhostState.FRIGHTENED
+                    g.reverse()
+
+        # Update fruit bonus (+100)
         if self.fruit_active:
             if pac_tile == self.maze.fruit_spawn:
                 self.score += config.SCORE_FRUIT
@@ -122,31 +267,138 @@ class GameState:
                     self.fruit_active = False
                     self.fruit_timer = 0.0
 
-        # 5. Check win condition (all dots and energizers eaten)
-        if len(self.dots) == 0 and len(self.energizers) == 0 and not self.is_won:
-            self.is_won = True
-            self.events.append("win")
+    def _update_ghosts(self, dt: float) -> None:
+        """Update each ghost's state, house release, target, pathfinding, and movement."""
+        for ghost in self.ghosts:
+            # 1. House release check
+            if ghost.state == GhostState.IN_HOUSE:
+                if ghost.can_leave_house(self.dots_eaten):
+                    # Exit house: target the tile right outside the door
+                    ghost.state = GhostState.SCATTER if self.global_mode == "SCATTER" else GhostState.CHASE
+                    # Move to the ghost door or start tile outside
+                    ghost.x = float(self.maze.ghost_starts[0][0])
+                    ghost.y = float(self.maze.ghost_starts[0][1])
+                    ghost.tile = (round(ghost.x), round(ghost.y))
+                    ghost.direction = "LEFT"
+                else:
+                    # Bob inside house
+                    continue
 
-    def legal_actions(self, agent: int = 0) -> list[str]:
-        """Return legal direction names for the given agent."""
-        if agent == 0:
-            curr_tile = self.pacman.tile
-            actions: list[str] = []
-            for dname, (dx, dy) in config.DIRECTION_ORDER:
-                nbr = (curr_tile[0] + dx, curr_tile[1] + dy)
-                if curr_tile in self.maze.warp_tunnels:
-                    if nbr[0] < 0 or nbr[0] >= self.maze.width:
-                        nbr = self.maze.warp_tunnels[curr_tile]
-                if self.maze.is_walkable(nbr, agent=0):
-                    actions.append(dname)
-            return actions
-        return []
+            # 2. Reached destination if eaten (eyes reach house -> revive)
+            if ghost.state == GhostState.EATEN:
+                house_door = next(iter(self.maze.doors))
+                if ghost.tile == house_door or ghost.tile in self.maze.ghost_house_tiles:
+                    ghost.state = GhostState.SCATTER if self.global_mode == "SCATTER" else GhostState.CHASE
+                    ghost.path = []
 
-    def copy(self) -> "GameState":
-        """Produce an independent deep copy of the game state for AI simulation."""
-        new_state = copy.copy(self)
-        new_state.pacman = copy.copy(self.pacman)
-        new_state.dots = set(self.dots)
-        new_state.energizers = set(self.energizers)
-        new_state.fruit_events_triggered = set(self.fruit_events_triggered)
-        return new_state
+            # 3. Determine target tile according to state
+            if ghost.state == GhostState.SCATTER:
+                ghost.target_tile = ghost.scatter_corner
+            elif ghost.state == GhostState.CHASE:
+                ghost.target_tile = ghost.personality.target(self, ghost)
+            elif ghost.state == GhostState.EATEN:
+                ghost.target_tile = next(iter(self.maze.doors))
+
+            # 4. Path computation when ghost reaches center of tile
+            curr_tile = (round(ghost.x), round(ghost.y))
+            dist_to_center = math.hypot(ghost.x - curr_tile[0], ghost.y - curr_tile[1])
+            step = ghost.speed * dt
+
+            # Near tile center: choose next direction
+            if dist_to_center <= max(0.08, step * 1.5):
+                ghost.x = float(curr_tile[0])
+                ghost.y = float(curr_tile[1])
+                ghost.tile = curr_tile
+
+                # Frightened ghosts choose randomly at intersections without reversing
+                if ghost.state == GhostState.FRIGHTENED:
+                    nbrs = self.maze.neighbours(ghost.tile, agent=ghost.ghost_id)
+                    opp = OPPOSITE_DIRECTIONS.get(ghost.direction, "NONE")
+                    opp_dx, opp_dy = DIRECTIONS.get(opp, (0, 0))
+                    banned_tile = (ghost.tile[0] + opp_dx, ghost.tile[1] + opp_dy)
+                    valid_exits = [n for n in nbrs if n != banned_tile]
+                    chosen = random.choice(valid_exits) if valid_exits else (random.choice(nbrs) if nbrs else ghost.tile)
+                    dx = chosen[0] - ghost.tile[0]
+                    dy = chosen[1] - ghost.tile[1]
+                    for dname, dvec in DIRECTIONS.items():
+                        if dvec == (dx, dy):
+                            ghost.direction = dname
+                            break
+                    ghost.path = [chosen]
+                else:
+                    # Planned pathfinding (A*, BFS, DFS, Greedy)
+                    opp = OPPOSITE_DIRECTIONS.get(ghost.direction, "NONE")
+                    opp_dx, opp_dy = DIRECTIONS.get(opp, (0, 0))
+                    banned_tile = (ghost.tile[0] + opp_dx, ghost.tile[1] + opp_dy)
+
+                    t0 = time.perf_counter()
+                    path, expanded = self.pathfinder.find_path(
+                        maze=self.maze,
+                        start=ghost.tile,
+                        goal=ghost.target_tile,
+                        banned=banned_tile,
+                        agent=ghost.ghost_id,
+                    )
+                    ghost.last_search_time_ms = (time.perf_counter() - t0) * 1000.0
+                    ghost.last_expanded_nodes = expanded
+                    ghost.path = path
+
+                    if path:
+                        next_step = path[0]
+                        dx = next_step[0] - ghost.tile[0]
+                        dy = next_step[1] - ghost.tile[1]
+                        # Handle tunnel wraparound delta
+                        if dx < -1:
+                            dx = 1
+                        elif dx > 1:
+                            dx = -1
+
+                        for dname, dvec in DIRECTIONS.items():
+                            if dvec == (dx, dy):
+                                ghost.direction = dname
+                                break
+
+            # 5. Move ghost along direction
+            if ghost.direction != "NONE":
+                dx, dy = DIRECTIONS[ghost.direction]
+                ghost.x += dx * step
+                ghost.y += dy * step
+
+            # Warp tunnel wrapping
+            if ghost.x < -0.5:
+                ghost.x = float(self.maze.width) - 0.5
+            elif ghost.x > self.maze.width - 0.5:
+                ghost.x = -0.5
+
+            ghost.tile = (round(ghost.x) % self.maze.width, round(ghost.y))
+
+    def _check_collisions(self) -> None:
+        """Detect and resolve collisions between Pac-Man and ghosts."""
+        px, py = self.pacman.x, self.pacman.y
+
+        for ghost in self.ghosts:
+            if ghost.state == GhostState.IN_HOUSE or ghost.state == GhostState.EATEN:
+                continue
+
+            dist = math.hypot(ghost.x - px, ghost.y - py)
+            if dist < 0.8:
+                if ghost.state == GhostState.FRIGHTENED:
+                    # Pac-Man eats frightened ghost!
+                    self.frightened_ghosts_eaten += 1
+                    reward_multipliers = [config.SCORE_GHOST_1, config.SCORE_GHOST_2, config.SCORE_GHOST_3, config.SCORE_GHOST_4]
+                    idx = min(self.frightened_ghosts_eaten - 1, 3)
+                    points = reward_multipliers[idx]
+                    self.score += points
+                    ghost.state = GhostState.EATEN
+                    ghost.path = []
+                    self.events.append("fruit")  # sound chime
+                elif ghost.state in (GhostState.CHASE, GhostState.SCATTER):
+                    # Ghost catches Pac-Man!
+                    self.score += config.SCORE_CAUGHT_PENALTY  # -500 pts
+                    self.lives -= 1
+                    if self.lives <= 0:
+                        self.is_lost = True
+                        self.events.append("loss")
+                    else:
+                        self.reset_positions_after_death()
+                    break

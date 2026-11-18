@@ -110,40 +110,40 @@ Pour éviter tout écart technique, l'agent **doit impérativement** respecter l
 
 ---
 
-### Phase 2 : Intelligence des Fantômes (Recherche & Sprint 2) [À FAIRE]
-- [ ] **US2.1 : Sortie de la maison & Déplacement aléatoire**
+### Phase 2 : Intelligence des Fantômes (Recherche & Sprint 2) [FONCTIONNEL EN JEU]
+- [x] **US2.1 : Sortie de la maison & Déplacement / Capture**
   - Sortie échelonnée (Blinky dehors, Pinky à 0, Inky à 30, Clyde à 60 dots).
-  - Déplacement continu à vitesse normale, choix aléatoire aux intersections sans demi-tour.
+  - Déplacement continu à vitesse normale (7.1 tuiles/s), gestion des intersections.
   - Capture de Pac-Man (-500 pts, perte d'une vie, réinitialisation des positions, écran Game Over).
-- [ ] **US2.2 : Recherche non-informée (DFS & BFS)**
+- [x] **US2.2 : Recherche non-informée (DFS & BFS)**
   - Interface `PathFinder` sans dépendance à Pygame.
   - BFS garantissant le plus court chemin.
-  - Ordre d'expansion fixe (Up, Left, Down, Right), tuile arrière bannie.
+  - Ordre d'expansion fixe (Up, Left, Down, Right), tuile arrière bannie au 1er pas.
   - Comptage des nœuds explorés et longueur du chemin.
-- [ ] **US2.3 : Recherche informée (A\*)**
+- [x] **US2.3 : Recherche informée (A\*)**
   - Implémentation de A* avec heuristique de distance de Manhattan.
   - Même interface, ordre d'expansion et gestion de la tuile arrière.
-- [ ] **US2.4 : Personnalités des 4 fantômes**
+- [x] **US2.4 : Personnalités des 4 fantômes**
   - Classes distinctes implémentant l'interface `Personality` :
     - Blinky : cible directe Pac-Man.
     - Pinky : cible 4 tuiles devant Pac-Man.
     - Inky : vecteur doublé depuis Blinky via pivot 2 tuiles devant Pac-Man.
     - Clyde : cible Pac-Man si distance $\ge 8$, sinon coin de repli bas-gauche.
   - Overlay affichant les tuiles cibles dans la couleur du fantôme.
-- [ ] **US2.5 : Machine à états des fantômes**
+- [x] **US2.5 : Machine à états des fantômes**
   - Alternance Scatter / Chase selon le calendrier (7s / 20s / 7s / 20s / 5s / 20s / 5s / $\infty$).
   - État Frightened (6s, demi-vitesse, issue aléatoire, clignotement 2s, pause du mode global, score 200/400/800/1600).
   - État Eaten (yeux regagnant la maison par le chemin le plus court, résurrection).
-  - Demi-tours instantanés sur changement d'état.
-- [ ] **US2.6 : Panneau de contrôle v1 & Tracé des chemins**
-  - Sélection en direct DFS / BFS / A*.
-  - Touche pour afficher/masquer les chemins et cibles.
-  - Affichage des statistiques de recherche par fantôme (nœuds explorés, longueur, état).
-- [ ] **US2.7 : Greedy Best-First Search (Optionnel / Bonus)**
-  - Recherche gloutonne basée uniquement sur l'heuristique Manhattan.
+  - Demi-tours instantanés sur changement d'état (et aucun à la fin de Frightened).
+- [x] **US2.6 : Panneau de contrôle v1 & Tracé des chemins**
+  - Sélection en direct DFS / BFS / A* / Greedy (touches 1, 2, 3, 4).
+  - Touche O / TAB pour afficher/masquer l'overlay des chemins et des cibles.
+  - Affichage des statistiques de recherche par fantôme (nœuds explorés, longueur de chemin, temps en ms, état).
+- [x] **US2.7 : Greedy Best-First Search (Optionnel / Bonus)**
+  - Recherche gloutonne basée uniquement sur l'heuristique Manhattan, intégrée au panneau de contrôle.
 - [ ] **US2.8 : Comparatif expérimental des algorithmes de recherche**
   - Benchmark sur $\ge 20$ paires départ/cible fixes (longueur, nœuds, temps).
-  - Rdaction des sections 4.3 et 5.1 du rapport.
+  - Rédaction des sections 4.3 et 5.1 du rapport.
 
 ---
 
