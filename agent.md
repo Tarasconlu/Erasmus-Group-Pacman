@@ -75,25 +75,26 @@ Pour éviter tout écart technique, l'agent **doit impérativement** respecter l
 
 ---
 
-### Phase 1 : Jeu Jouable en Mode Manuel (Base & Sprint 1) [À FAIRE]
-- [ ] **US1.0 : Squelette du jeu**
+### Phase 1 : Jeu Jouable en Mode Manuel (Base & Sprint 1) [TERMINÉ & JOUABLE]
+- [x] **US1.0 : Squelette du jeu**
   - Boucle Pygame à 60 FPS propre dans `src/pacman/game.py` pouvant être fermée proprement.
-- [ ] **US1.1 : Chargement et validation de carte**
+- [x] **US1.1 : Chargement et validation de carte**
   - Parser de fichiers de carte (`maps/classic.txt`, `maps/small.txt`).
   - Validation stricte des critères (connexité, absence de cul-de-sac, composants obligatoires) avec rapport d'erreurs (ligne, col).
   - Méthodes `Maze.is_walkable(tile, agent)` (porte réservée aux fantômes) et `Maze.neighbours(tile)` (ordre : Up, Left, Down, Right, gestion du warp tunnel).
-- [ ] **US1.2 : Déplacement de Pac-Man au clavier**
-  - Contrôle clavier fluide (touches fléchées), arrêt aux murs, interdiction de la maison des fantômes.
+- [x] **US1.2 : Déplacement de Pac-Man au clavier**
+  - Contrôle clavier fluide (touches fléchées et ZQSD/WASD), arrêt aux murs, interdiction de la maison des fantômes.
   - Traversée bidirectionnelle des warp tunnels.
   - Animation du sprite ($\ge 3$ frames d'ouverture de bouche) orientée selon le déplacement.
-- [ ] **US1.3 : Collecte, Score, Vies et Victoire**
+- [x] **US1.3 : Collecte, Score, Vies et Victoire**
   - Consommation des pastilles (+10 pts) et énergiseurs (+50 pts).
   - Apparition du fruit bonus (+100 pts) à 70 et 170 pastilles pendant 9 secondes.
   - Affichage HUD permanent du score et des 3 vies.
-  - Détection de victoire (toutes pastilles/énergiseurs mangés), écran de victoire et possibilité de relancer une partie.
-- [ ] **US1.4 : Thème visuel et pack d'assets**
-  - Intégration des sprites (Pac-Man 4 directions, 4 fantômes distincts, frightened, yeux/eaten, murs, dots, énergiseur, fruit, police).
-  - Mise à jour de `assets/ASSETS.md`.
+  - Détection de victoire (toutes pastilles/énergiseurs mangés), écran de victoire et possibilité de relancer une partie (touche R).
+  - Pause fonctionnelle avec la touche ESPACE (`US0.0`).
+- [x] **US1.4 : Thème visuel et pack d'assets**
+  - Rendu graphique vectoriel soigné rétro-arcade (Pac-Man orienté et animé, pastilles lumineuses, énergiseurs clignotants, cerises, murs néon).
+  - Documentation dans `assets/ASSETS.md`.
 - [ ] **US1.5 : Écran de démarrage & Effets sonores (Optionnel / Bonus équipe de 2)**
   - Sons : mastication pastille, énergiseur, fruit, victoire, défaite.
   - Touche de coupure du son (mute).
