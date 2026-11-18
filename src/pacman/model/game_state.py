@@ -275,13 +275,14 @@ class GameState:
                 if ghost.can_leave_house(self.dots_eaten):
                     # Exit house: target the tile right outside the door
                     ghost.state = GhostState.SCATTER if self.global_mode == "SCATTER" else GhostState.CHASE
-                    # Move to the ghost door or start tile outside
-                    ghost.x = float(self.maze.ghost_starts[0][0])
-                    ghost.y = float(self.maze.ghost_starts[0][1])
-                    ghost.tile = (round(ghost.x), round(ghost.y))
+                    start_out = self.maze.ghost_starts[0]
+                    ghost.x = float(start_out[0])
+                    ghost.y = float(start_out[1])
+                    ghost.tile = start_out
                     ghost.direction = "LEFT"
+                    ghost.next_tile = None
+                    ghost.path = []
                 else:
-                    # Bob inside house
                     continue
 
             # 2. Reached destination if eaten (eyes reach house -> revive)
@@ -289,6 +290,7 @@ class GameState:
                 house_door = next(iter(self.maze.doors))
                 if ghost.tile == house_door or ghost.tile in self.maze.ghost_house_tiles:
                     ghost.state = GhostState.SCATTER if self.global_mode == "SCATTER" else GhostState.CHASE
+                    ghost.next_tile = None
                     ghost.path = []
 
             # 3. Determine target tile according to state
@@ -299,31 +301,20 @@ class GameState:
             elif ghost.state == GhostState.EATEN:
                 ghost.target_tile = next(iter(self.maze.doors))
 
-            # 4. Path computation when ghost reaches center of tile
-            curr_tile = (round(ghost.x), round(ghost.y))
-            dist_to_center = math.hypot(ghost.x - curr_tile[0], ghost.y - curr_tile[1])
-            step = ghost.speed * dt
+            # 4. If ghost has reached its previous target tile, compute next path step
+            if ghost.next_tile is None:
+                ghost.x = float(ghost.tile[0])
+                ghost.y = float(ghost.tile[1])
 
-            # Near tile center: choose next direction
-            if dist_to_center <= max(0.08, step * 1.5):
-                ghost.x = float(curr_tile[0])
-                ghost.y = float(curr_tile[1])
-                ghost.tile = curr_tile
-
-                # Frightened ghosts choose randomly at intersections without reversing
                 if ghost.state == GhostState.FRIGHTENED:
+                    # Frightened ghosts choose randomly at intersections without reversing
                     nbrs = self.maze.neighbours(ghost.tile, agent=ghost.ghost_id)
                     opp = OPPOSITE_DIRECTIONS.get(ghost.direction, "NONE")
                     opp_dx, opp_dy = DIRECTIONS.get(opp, (0, 0))
                     banned_tile = (ghost.tile[0] + opp_dx, ghost.tile[1] + opp_dy)
                     valid_exits = [n for n in nbrs if n != banned_tile]
                     chosen = random.choice(valid_exits) if valid_exits else (random.choice(nbrs) if nbrs else ghost.tile)
-                    dx = chosen[0] - ghost.tile[0]
-                    dy = chosen[1] - ghost.tile[1]
-                    for dname, dvec in DIRECTIONS.items():
-                        if dvec == (dx, dy):
-                            ghost.direction = dname
-                            break
+                    ghost.next_tile = chosen
                     ghost.path = [chosen]
                 else:
                     # Planned pathfinding (A*, BFS, DFS, Greedy)
@@ -344,33 +335,49 @@ class GameState:
                     ghost.path = path
 
                     if path:
-                        next_step = path[0]
-                        dx = next_step[0] - ghost.tile[0]
-                        dy = next_step[1] - ghost.tile[1]
-                        # Handle tunnel wraparound delta
-                        if dx < -1:
-                            dx = 1
-                        elif dx > 1:
-                            dx = -1
+                        ghost.next_tile = path[0]
+                    else:
+                        nbrs = self.maze.neighbours(ghost.tile, agent=ghost.ghost_id)
+                        valid_exits = [n for n in nbrs if n != banned_tile]
+                        ghost.next_tile = valid_exits[0] if valid_exits else (nbrs[0] if nbrs else ghost.tile)
 
-                        for dname, dvec in DIRECTIONS.items():
-                            if dvec == (dx, dy):
-                                ghost.direction = dname
-                                break
+            # 5. Move ghost towards next_tile
+            if ghost.next_tile is not None and ghost.next_tile != ghost.tile:
+                tx, ty = float(ghost.next_tile[0]), float(ghost.next_tile[1])
+                dx = tx - ghost.x
+                dy = ty - ghost.y
 
-            # 5. Move ghost along direction
-            if ghost.direction != "NONE":
-                dx, dy = DIRECTIONS[ghost.direction]
-                ghost.x += dx * step
-                ghost.y += dy * step
+                # Handle warp tunnel transition
+                is_tunnel = ghost.tile in self.maze.warp_tunnels and ghost.next_tile in self.maze.warp_tunnels
+                if is_tunnel:
+                    if ghost.tile[0] == 0 and ghost.next_tile[0] == self.maze.width - 1:
+                        dx = -1.0
+                    elif ghost.tile[0] == self.maze.width - 1 and ghost.next_tile[0] == 0:
+                        dx = 1.0
 
-            # Warp tunnel wrapping
-            if ghost.x < -0.5:
-                ghost.x = float(self.maze.width) - 0.5
-            elif ghost.x > self.maze.width - 0.5:
-                ghost.x = -0.5
+                dist = math.hypot(dx, dy)
+                step = ghost.speed * dt
 
-            ghost.tile = (round(ghost.x) % self.maze.width, round(ghost.y))
+                if dist <= step or dist == 0.0:
+                    ghost.x = float(ghost.next_tile[0])
+                    ghost.y = float(ghost.next_tile[1])
+                    ghost.tile = ghost.next_tile
+                    ghost.next_tile = None
+                else:
+                    ghost.x += (dx / dist) * step
+                    ghost.y += (dy / dist) * step
+
+                # Update facing direction
+                if abs(dx) > abs(dy):
+                    ghost.direction = "RIGHT" if dx > 0 else "LEFT"
+                elif abs(dy) > 0:
+                    ghost.direction = "DOWN" if dy > 0 else "UP"
+
+                # Warp tunnel boundary wrapping
+                if ghost.x < -0.5:
+                    ghost.x = float(self.maze.width) - 0.5
+                elif ghost.x > self.maze.width - 0.5:
+                    ghost.x = -0.5
 
     def _check_collisions(self) -> None:
         """Detect and resolve collisions between Pac-Man and ghosts."""

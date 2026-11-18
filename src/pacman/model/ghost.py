@@ -76,6 +76,7 @@ class Ghost:
 
         # Pathfinding and targets
         self.target_tile: Tile = scatter_corner
+        self.next_tile: Optional[Tile] = None
         self.path: list[Tile] = []
         self.last_expanded_nodes: int = 0
         self.last_search_time_ms: float = 0.0
@@ -94,6 +95,7 @@ class Ghost:
         self.x = float(self.start_tile[0])
         self.y = float(self.start_tile[1])
         self.tile = self.start_tile
+        self.next_tile = None
         self.path = []
         self.target_tile = self.scatter_corner
         self.last_expanded_nodes = 0
@@ -110,6 +112,7 @@ class Ghost:
         rev = OPPOSITE_DIRECTIONS.get(self.direction, "NONE")
         if rev != "NONE":
             self.direction = rev
+            self.next_tile = None
             self.path = []
 
     def can_leave_house(self, dots_eaten: int) -> bool:
