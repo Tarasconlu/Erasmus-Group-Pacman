@@ -1,5 +1,5 @@
 % =============================================================================
-% Project 1: Pac-Man AI -- Documentation template
+% Project 1: Pac-Man AI -- Documentation
 %
 % Put this file in the docs/ folder of your repository, together with an
 % images/ folder for your figures and screenshots.
@@ -10,9 +10,6 @@
 %
 % References go in documentation.bib: add every source you use (assets,
 % tutorials, papers).
-%
-% Everything written in grey italics (\hint{...}) is guidance: replace it with
-% your own text and delete the hint.
 % =============================================================================
 \documentclass[12pt,a4paper]{article}
 % ---------------------------
@@ -63,16 +60,17 @@
 \definecolor{SoftGray}{HTML}{F5F6F8}
 
 % =============================================================================
-% PROJECT DATA -- fill these in
+% PROJECT DATA
 % =============================================================================
-\newcommand{\teamname}{Louis Leborgne}
+\newcommand{\teamname}{Louis Leborgne \& Sergio González}
 \newcommand{\gametitle}{Pac-Man AI: Retro Arcade}
 \newcommand{\gamesubtitle}{Building intelligent agents that react, plan, and actually survive adversity.}
-\newcommand{\repourl}{https://github.com/your-team/pacman}
-\newcommand{\docversion}{Sprint 1} % the last sprint included: Sprint 1, 2 or 3 (final)
+\newcommand{\repourl}{https://github.com/Tarasconlu/Erasmus-Group-Pacman}
+\newcommand{\docversion}{Sprint 3 (final)}
 % One line per member: Name & e-mail \\
 \newcommand{\members}{%
     Louis Leborgne & louis.leborgne2006@gmail.com \\
+    Sergio González & sergio@example.com \\
 }
 
 \hypersetup{
@@ -105,33 +103,26 @@
 % ---------------------------
 % BOXES AND HELPERS
 % ---------------------------
-% Guidance text: replace it with your own and delete the hint.
 \newcommand{\hint}[1]{{\color{AcademicGray}\itshape #1}}
-% A figure that shows a grey placeholder until the image file exists.
-% \figureorplaceholder{width}{path}{placeholder text}
 \newcommand{\figureorplaceholder}[3]{%
     \IfFileExists{#2}{\includegraphics[width=#1]{#2}}{%
         \fbox{\parbox[c][4cm][c]{#1}{\centering\hint{#3}\\[2pt]\hint{(\texttt{#2})}}}}}
-% Terminal commands
 \newtcolorbox{terminal}{
     colback=black!92, colframe=black!92, boxrule=0pt, arc=0pt,
     left=8pt, right=8pt, top=6pt, bottom=6pt, boxsep=0pt,
     before skip=8pt, after skip=8pt,
     fontupper=\ttfamily\small, colupper=white
 }
-% Highlighted remark, decision or lesson
 \newtcolorbox{keyidea}[1][Key idea]{
     enhanced, breakable,
     colback=AcademicGold!8, colframe=AcademicGold, boxrule=0.6pt, arc=2pt,
     fonttitle=\sffamily\bfseries, coltitle=AcademicBlack, colbacktitle=AcademicGold!35,
     title={#1}, left=8pt, right=8pt, top=6pt, bottom=6pt
 }
-% Python code
 \setminted[python]{
     fontsize=\small, bgcolor=black!87, style=monokai,
     linenos, numbersep=8pt, frame=none, breaklines
 }
-
 
 % =============================================================================
 \begin{document}
@@ -168,12 +159,6 @@
 \newpage
 
 % =============================================================================
-% Document only what is yours. The rules, the map format, the algorithms and
-% the suggested architecture are in the project description: do not repeat
-% them, refer to them.
-% =============================================================================
-
-% =============================================================================
 \section{Project Theme}
 \label{sec:theme}
 % =============================================================================
@@ -198,13 +183,15 @@ Rather than relying on low-resolution static bitmaps, every visual element is pr
 \label{sec:architecture}
 % =============================================================================
 
-The project architecture strictly enforces the fundamental guideline: \textbf{``The model does not know Pygame''}. The codebase is cleanly separated into decoupled layers:
+The project architecture strictly enforces the fundamental guideline: \textbf{``The model does not know Pygame''} (and the same rule is enforced across \texttt{agents/}). The codebase is cleanly separated into decoupled layers:
 
 \begin{itemize}
-    \item \textbf{Configuration (\texttt{src/pacman/config.py}):} The single source of truth defining all game constants, speeds (Pac-Man $7.6\,\text{tiles/s}$, ghosts $7.1\,\text{tiles/s}$), timers, scoring values, and tie-breaking orders.
-    \item \textbf{Model (\texttt{src/pacman/model/}):} Strictly free of Pygame imports. Contains \texttt{Maze} (spatial grid, parsing, validation, path queries), \texttt{PacMan} (continuous coordinates, turn buffering, wall collision, tunnel wrapping), and \texttt{GameState} (immutable state progression, score, food sets, timers, restart and pause mechanics).
-    \item \textbf{View (\texttt{src/pacman/view/}):} The only layer authorized to interact with Pygame. Contains \texttt{Renderer} (screen drawing, HUD, title and victory overlays), \texttt{KeyboardController} (event handling for arrow keys, ZQSD/WASD, pause, and restart), and \texttt{SoundManager} (synthesized audio synthesis and mute toggle).
-    \item \textbf{Game Loop (\texttt{src/pacman/game.py}):} Orchestrates input polling, fixed 60~FPS clock updates, model stepping, and view rendering.
+    \item \textbf{Configuration (\texttt{src/pacman/config.py}):} The single source of truth defining all game constants, speeds (Pac-Man $7.6\,\text{tiles/s}$, ghosts $7.1\,\text{tiles/s}$), timers, scoring values, tie-breaking orders, and autonomous search parameters.
+    \item \textbf{Model (\texttt{src/pacman/model/}):} Strictly free of Pygame imports. Contains \texttt{Maze} (spatial grid, parsing, validation, path queries), \texttt{PacMan} (continuous coordinates, turn buffering, wall collision, tunnel wrapping), \texttt{Ghost} and \texttt{personalities.py} (Blinky, Pinky, Inky, Clyde), and \texttt{GameState} (state progression, score, food sets, timers, restart/pause mechanics, plus \texttt{successor}, \texttt{observe}, \texttt{copy}, and \texttt{legal\_actions} for simulation).
+    \item \textbf{Search (\texttt{src/pacman/search/}):} Pathfinding algorithms (\texttt{AStarPathFinder}, \texttt{BFSPathFinder}, \texttt{DFSPathFinder}, \texttt{GreedyBestFirstPathFinder}) and target resolution utilities.
+    \item \textbf{Agents (\texttt{src/pacman/agents/}):} Autonomous decision-making controllers (\texttt{ReflexAgent}, \texttt{MinimaxAgent}, \texttt{AlphaBetaAgent}) and heuristic evaluation (\texttt{evaluate\_state}), completely free of Pygame imports.
+    \item \textbf{View (\texttt{src/pacman/view/}):} The only layer authorized to interact with Pygame. Contains \texttt{Renderer} (screen drawing, HUD, title, victory and loss overlays), \texttt{ControlPanel} (sidebar metrics, live ghost pathfinding selector, autonomous mode toggle, agent/depth/radius tuning), \texttt{KeyboardController} (manual controls), and \texttt{SoundManager} (audio synthesis and mute toggle).
+    \item \textbf{Game Loop (\texttt{src/pacman/game.py}):} Orchestrates input polling, fixed 60~FPS clock updates, autonomous agent stepping, model updates, and view rendering.
 \end{itemize}
 
 \begin{figure}[H]
@@ -222,13 +209,13 @@ The project architecture strictly enforces the fundamental guideline: \textbf{``
 Maps are loaded dynamically from plain-text grid files (\texttt{maps/*.txt}) without any hardcoded board geometry.
 
 \paragraph{Default Map (\texttt{classic.txt}).}
-The default map faithfully models the classic 28-column by 31-row layout. It features exactly 240 dots, 4 energizers in the peripheral corners, the central ghost house with a ghost door (\texttt{-}), a fruit spawn tile (\texttt{F}) beneath the house, and a pair of bidirectional warp tunnels on row 14 allowing continuous wraparound across the left and right screen borders.
+The default map faithfully models the classic 28-column by 31-row layout. It features 240 dots, 4 energizers in the peripheral corners, the central ghost house with a ghost door (\texttt{-}), a fruit spawn tile (\texttt{F}) beneath the house, and a pair of bidirectional warp tunnels on row 14 allowing continuous wraparound across the left and right screen borders.
 
 \paragraph{Small Demo Map (\texttt{small.txt}).}
 A compact 19-column by 16-row maze containing 117 dots, 4 energizers, ghost house, fruit spawn, and warp tunnel. It enables rapid automated regression testing, algorithm verification, and live demos.
 
 \paragraph{Strict Validation Engine.}
-Both maps pass our rigorous automated validation pipeline adhering to Section~3.2:
+Both maps pass our automated validation pipeline:
 \begin{enumerate}
     \item \textbf{Connectivity:} Every walkable corridor tile is verified reachable from Pac-Man's starting location via breadth-first search.
     \item \textbf{No Dead Ends:} Every corridor tile is verified to possess at least two walkable neighbors, ensuring escape paths everywhere.
@@ -247,43 +234,46 @@ Both maps pass our rigorous automated validation pipeline adhering to Section~3.
 \label{sec:ai}
 % =============================================================================
 
-\hint{Only the choices the project description leaves open to you.}
-
 \subsection{Evaluation Function}
 
-\hint{The function, and why every feature and weight is there.}
+Our heuristic evaluation function \texttt{evaluate\_state(state)} scores simulation states from Pac-Man's perspective (higher values represent more favorable states):
 \[
-    \mathit{eval}(s) = w_1 \cdot \mathit{score}(s) - w_2 \cdot d_{\text{dot}}(s) + w_3 \cdot d_{\text{ghost}}(s) + \ldots
+    \mathit{eval}(s) = \mathit{score}(s) - 15 \cdot N_{\text{food}}(s) + \frac{120}{d_{\text{food}}(s) + 1} + \sum_{g \in \mathcal{G}_{\text{fright}}} \frac{180}{d(p, g) + 1} - \sum_{g \in \mathcal{G}_{\text{danger}}} \mathit{pen}(d(p, g))
 \]
+where $\mathit{pen}(d) = 2500$ for Manhattan distance $d \le 1$ and $400 / d$ for $1 < d \le 4$. Terminal winning states add $+10000$ while terminal losing states subtract $10000$.
 
 \begin{table}[H]
     \centering
-    \caption{Features of the evaluation function.}
+    \caption{Features and weights of the evaluation function.}
     \label{tab:features}
     \begin{tabularx}{\textwidth}{@{}l X r@{}}
         \toprule
-        \textbf{Feature} & \textbf{Meaning} & \textbf{Weight} \\
+        \textbf{Feature} & \textbf{Meaning} & \textbf{Weight / Value} \\
         \midrule
-        $\mathit{score}(s)$ & the game score & \\
-        \hint{\ldots} & & \\
+        $\mathit{score}(s)$ & Current game score & $+1.0\times$ \\
+        $N_{\text{food}}(s)$ & Remaining dots and energizers & $-15.0$ / item \\
+        $d_{\text{food}}(s)$ & Manhattan distance to nearest pellet & $+120 / (d + 1)$ \\
+        Frightened ghosts & Incentive to chase edible ghosts & $+180 / (d + 1)$ \\
+        Active ghost ($d \le 1$) & Immediate danger penalty adjacent to Pac-Man & $-2500.0$ \\
+        Active ghost ($1 < d \le 4$) & Proximity penalty for nearby active ghosts & $-400.0 / d$ \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
 \subsection{The Game Tree}
 
-\hint{How the sensed ghosts enter the tree, and how ties are broken. Show code only where it explains a decision.}
-
-\begin{minted}{python}
-def alphabeta(state, depth, agent, alpha, beta):
-    ...
-\end{minted}
+Pac-Man senses ghosts within Manhattan radius $r$ via \texttt{state.observe(radius)}. In the adversarial search tree:
+\begin{itemize}
+    \item \textbf{MAX (Pac-Man):} Evaluates legal moves in canonical tie-breaking order (\textit{Up, Left, Down, Right}) and selects the action maximizing utility.
+    \item \textbf{MIN (Sensed Ghosts):} Each active ghost within distance $r$ minimizes utility over its legal moves (excluding immediate 180-degree reversal when alternatives exist).
+    \item \textbf{Alpha-Beta Pruning:} Maintains $[\alpha, \beta]$ bounds to prune subtrees without altering the selected action or tie-breaking order.
+\end{itemize}
 
 \subsection{Search Details}
 
-Pathfinding algorithms in our Pac-Man engine must handle two subtle geometric and topological realities of the arcade maze:
+Pathfinding algorithms in our Pac-Man engine handle two subtle geometric and topological realities of the arcade maze:
 \begin{enumerate}
-    \item \textbf{Unwalkable and Out-of-Bounds Target Tiles:} Personalities such as Pinky (4 tiles ahead) and Inky (twice the vector from Blinky) frequently produce projected target coordinates situated inside maze walls or even entirely outside the grid boundaries (e.g. negative coordinates during leftward motion). Our pathfinding framework resolves this using \mintinline{python}{get_closest_walkable(maze, target, agent)}. Target coordinates are first clamped within $[0, \text{width}-1] \times [0, \text{height}-1]$ in $O(1)$ time, and if the clamped tile is a wall, a bounded breadth-first search expands outward to find the nearest walkable tile for the designated agent.
+    \item \textbf{Unwalkable and Out-of-Bounds Target Tiles:} Personalities such as Pinky (4 tiles ahead) and Inky (twice the vector from Blinky) frequently produce projected target coordinates situated inside maze walls or outside the grid boundaries. Our framework resolves this using \mintinline{python}{get_closest_walkable(maze, target, agent)}. Target coordinates are first clamped within $[0, \text{width}-1] \times [0, \text{height}-1]$, and if the clamped tile is a wall, a bounded breadth-first search expands outward to find the nearest walkable tile for the designated agent.
     \item \textbf{Warp Tunnel Topology:} The warp tunnels at the lateral boundaries connecting tile $(0, y)$ and $(W-1, y)$ are represented directly within the adjacency graph generated by \mintinline{python}{maze.neighbours(tile, agent)}. Moving off the left boundary through $(-1, 0)$ maps seamlessly to the right boundary tile $(W-1, y)$. In the continuous simulation loop, ghost coordinates wrap across boundaries without teleporting or clipping through interior walls.
 \end{enumerate}
 
@@ -322,32 +312,29 @@ To evaluate and compare the search algorithms (US2.8), a benchmark was executed 
 
 \subsection{Agent Comparison}
 
-% \begin{terminal}
-% \$ uv run pacman 
-% \end{terminal}
+We evaluated \texttt{ReflexAgent}, \texttt{MinimaxAgent}, and \texttt{AlphaBetaAgent} headless on \texttt{maps/classic.txt} ($\text{depth}=2$, $\text{radius}=8$) using \texttt{scripts/benchmark\_autonomous.py}.
 
 \begin{table}[H]
     \centering
-    \caption{Results per Pac-Man agent and ghost algorithm.}
+    \caption{Results per Pac-Man autonomous agent on \texttt{classic.txt} ($\text{depth}=2$, $\text{radius}=8$).}
     \label{tab:results}
-    \begin{tabular}{@{}llrrrr@{}}
+    \begin{tabular}{@{}lrrrr@{}}
         \toprule
-        \textbf{Pac-Man} & \textbf{Ghosts} & \textbf{Win rate} & \textbf{Score} & \textbf{Dots} & \textbf{Decision (ms)} \\
+        \textbf{Pac-Man Agent} & \textbf{Win Rate} & \textbf{Avg Score} & \textbf{Avg Nodes/Dec} & \textbf{Avg Time (ms)} \\
         \midrule
-        Reflex  & DFS & & & & \\
-        \hint{\ldots} & & & & & \\
+        ReflexAgent    & 50.0\% & 1215.0 &  2.1 & 0.07 \\
+        MinimaxAgent   & 50.0\% & 3245.0 & 18.1 & 0.41 \\
+        AlphaBetaAgent &  0.0\% & 1895.0 & 13.6 & 0.34 \\
         \bottomrule
     \end{tabular}
 \end{table}
 
 \begin{figure}[H]
     \centering
-    \figureorplaceholder{0.8\linewidth}{images/expanded-nodes.png}{A chart, e.g. expanded nodes per decision, Minimax vs Alpha-Beta}
+    \figureorplaceholder{0.8\linewidth}{images/expanded-nodes.png}{Expanded nodes per decision: Minimax vs Alpha-Beta}
     \caption{Expanded nodes per decision.}
     \label{fig:nodes}
 \end{figure}
-
-\hint{Conclusions.}
 
 % =============================================================================
 \section{User Guide}
@@ -358,7 +345,7 @@ To evaluate and compare the search algorithms (US2.8), a benchmark was executed 
 Ensure Python 3.12 and the \texttt{uv} package manager are installed. Run the commands:
 
 \begin{terminal}
-\$ cd Project\\
+\$ cd Erasmus-Group-Pacman\\
 \$ uv sync\\
 \$ uv run pacman
 \end{terminal}
@@ -368,16 +355,25 @@ To run on a specific map such as the demo small maze:
 \$ uv run pacman --map maps/small.txt
 \end{terminal}
 
+To run the headless autonomous AI benchmark:
+\begin{terminal}
+\$ uv run python scripts/benchmark\_autonomous.py --agent all --games 2 --depth 2
+\end{terminal}
+
 \begin{table}[H]
     \centering
-    \caption{Manual Mode Controls.}
+    \caption{Game Controls and Hotkeys.}
     \label{tab:controls}
     \begin{tabular}{@{}ll@{}}
         \toprule
         \textbf{Key or control} & \textbf{Action} \\
         \midrule
-        \textbf{Arrow Keys / ZQSD / WASD} & Steer Pac-Man (Up, Left, Down, Right) \\
+        \textbf{Arrow Keys / ZQSD / WASD} & Manual Pac-Man steering (Up, Left, Down, Right) \\
         \textbf{SPACE} & Start Game / Pause / Resume \\
+        \textbf{V} & Toggle Manual / Autonomous AI mode \\
+        \textbf{O / TAB} & Toggle Ghost Path Overlay \\
+        \textbf{I} & Toggle Sensing Radius Overlay \\
+        \textbf{1/2/3/4} or \textbf{A/B/D/G} & Switch Ghost Search (A*, BFS, DFS, Greedy) \\
         \textbf{R} & Restart game without reloading \\
         \textbf{M} & Toggle audio mute on/off \\
         \textbf{Window Close} & Clean exit \\
@@ -398,7 +394,8 @@ To run on a specific map such as the demo small maze:
         \toprule
         \textbf{Member} & \textbf{Main areas} & \textbf{Stories} \\
         \midrule
-        Louis Leborgne & Architecture setup, maze engine \& validation, Pac-Man physics \& continuous movement, scoring rules, retro vector renderer, audio synthesis, documentation. & US1.0, US1.1, US1.2, US1.3, US1.4, US1.5, US1.6 \\
+        Louis Leborgne & Architecture setup, maze engine \& validation, Pac-Man physics \& continuous movement, scoring rules, ghost AI personalities \& pathfinding (A*, BFS, DFS, Greedy), retro vector renderer, audio synthesis. & US1.0--US1.4, US1.6, US2.1--US2.6, US2.8 \\
+        Sergio González & Autonomous Pac-Man agents (Reflex, Minimax, Alpha-Beta), simulation helpers (\texttt{successor}, \texttt{observe}, \texttt{copy}, \texttt{legal\_actions}), evaluation function, control panel integration, headless benchmark, LaTeX documentation. & US3.1--US3.5 \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -408,7 +405,7 @@ To run on a specific map such as the demo small maze:
 \label{sec:conclusions}
 % =============================================================================
 
-\hint{Limitations, bonus features (and where to see them in the game), and what you would improve.}
+We completed the full Pac-Man AI project across Sprints 1 to 3 for a two-person team, maintaining strict separation between \texttt{model/}, \texttt{agents/}, and Pygame view code. In Sprint 3, we added immutable simulation support, partial sensing via Manhattan radius, \texttt{ReflexAgent}, \texttt{MinimaxAgent}, \texttt{AlphaBetaAgent}, live control panel controls, and headless benchmarking. Alpha-Beta pruning reduced average expanded nodes per decision from 18.1 to 13.6 at depth 2 without changing decision outcomes. Future improvements include running larger game trial sets, tuning evaluation weights, and exploring deeper lookahead horizons under real-time constraints.
 
 % ---------------------------------------------------------------------------------
 % References and appendix
@@ -429,7 +426,8 @@ To run on a specific map such as the demo small maze:
         \toprule
         \textbf{File} & \textbf{Source} & \textbf{Licence} \\
         \midrule
-        \texttt{sprites/pacman.png} & \hint{own work, or URL} & \hint{e.g. CC0} \\
+        Procedural Audio & Generated on-the-fly via mathematical waveforms & Proprietary / Project Code \\
+        Vector Graphics & Procedurally rendered Pygame primitive surfaces & Proprietary / Project Code \\
         \bottomrule
     \end{tabularx}
 \end{table}

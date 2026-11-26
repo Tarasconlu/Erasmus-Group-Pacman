@@ -1,20 +1,27 @@
 """Control panel sidebar for Pac-Man AI.
 
 Provides real-time inspection of ghost states, expanded search nodes,
-dynamic switching of pathfinding algorithms (US2.6), and mouse / keyboard interaction.
+dynamic switching of pathfinding algorithms and Pac-Man AI controllers,
+and mouse / keyboard interaction.
 This module is part of view/ and is authorized to import and use pygame.
 """
 from __future__ import annotations
-import pygame
 from typing import TYPE_CHECKING
-from pacman.search import BFSPathFinder, DFSPathFinder, AStarPathFinder, GreedyBestFirstPathFinder
+import pygame
+from pacman import config
+from pacman.search import (
+    AStarPathFinder,
+    BFSPathFinder,
+    DFSPathFinder,
+    GreedyBestFirstPathFinder,
+)
 
 if TYPE_CHECKING:
+    from pacman.game import Game
     from pacman.model.game_state import GameState
 
-# Ghost Colors
 GHOST_COLORS = {
-    0: (255, 0, 0),      # Legacy / fallback
+    0: (255, 0, 0),
     1: (255, 0, 0),      # Blinky (Red)
     2: (255, 184, 255),  # Pinky (Pink)
     3: (0, 255, 255),    # Inky (Cyan)
@@ -23,76 +30,132 @@ GHOST_COLORS = {
 
 
 class ControlPanel:
-    """Sidebar widget displaying stats and allowing real-time algorithm changes."""
+    """Sidebar widget displaying stats and allowing real-time AI changes."""
 
     def __init__(self, x_offset: int, width: int = 280, height: int = 800):
         self.x = x_offset
         self.width = width
         self.height = height
         self.show_path_overlay: bool = True
+        self.show_sensing_overlay: bool = True
 
-        self.font = pygame.font.SysFont("monospace", 13, bold=True)
-        self.title_font = pygame.font.SysFont("monospace", 16, bold=True)
+        self.font = pygame.font.SysFont("monospace", 12, bold=True)
+        self.title_font = pygame.font.SysFont("monospace", 15, bold=True)
         self.small_font = pygame.font.SysFont("monospace", 11)
 
-        # Algorithm selection
+        # Ghost pathfinding algorithms
         self.algorithms = [
-            ("A* Search [1/A]", AStarPathFinder),
-            ("Breadth-First [2/B]", BFSPathFinder),
-            ("Depth-First [3/D]", DFSPathFinder),
-            ("Greedy Best-First [4/G]", GreedyBestFirstPathFinder),
+            ("A* [1/A]", AStarPathFinder),
+            ("BFS [2/B]", BFSPathFinder),
+            ("DFS [3/D]", DFSPathFinder),
+            ("Greedy [4/G]", GreedyBestFirstPathFinder),
         ]
         self.selected_algo_idx: int = 0
 
-        # Clickable button areas
-        self.algo_button_rects: list[pygame.Rect] = []
-        self.overlay_button_rect: pygame.Rect = pygame.Rect(self.x + 12, 0, self.width - 24, 28)
-        self._update_button_rects()
+        # Pac-Man AI controllers
+        self.agent_names = ["Reflex", "Minimax", "AlphaBeta"]
+        self.selected_agent_idx: int = 0
 
-    def _update_button_rects(self) -> None:
-        """Calculate layout coordinates for interactive buttons."""
-        base_y = 135
-        self.algo_button_rects = [
-            pygame.Rect(self.x + 12, base_y + i * 36, self.width - 24, 28)
-            for i in range(len(self.algorithms))
-        ]
-        self.overlay_button_rect = pygame.Rect(
-            self.x + 12, base_y + len(self.algorithms) * 36 + 12, self.width - 24, 28
-        )
+        # Rects calculated dynamically during draw
+        self.mode_button_rect = pygame.Rect(self.x + 12, 0, self.width - 24, 24)
+        self.agent_button_rects: list[pygame.Rect] = []
+        self.depth_minus_rect = pygame.Rect(self.x + 12, 0, 26, 22)
+        self.depth_plus_rect = pygame.Rect(self.x + 44, 0, 26, 22)
+        self.radius_minus_rect = pygame.Rect(self.x + 140, 0, 26, 22)
+        self.radius_plus_rect = pygame.Rect(self.x + 172, 0, 26, 22)
+        self.algo_button_rects: list[pygame.Rect] = []
+        self.overlay_button_rect = pygame.Rect(self.x + 12, 0, (self.width - 30) // 2, 24)
+        self.sensing_button_rect = pygame.Rect(self.x + 18 + (self.width - 30) // 2, 0, (self.width - 30) // 2, 24)
+        self.restart_button_rect = pygame.Rect(self.x + 12, 0, self.width - 24, 24)
 
     def toggle_overlay(self) -> bool:
-        """Toggle ghost path overlay on/off."""
         self.show_path_overlay = not self.show_path_overlay
         return self.show_path_overlay
 
+    def toggle_sensing_overlay(self) -> bool:
+        self.show_sensing_overlay = not self.show_sensing_overlay
+        return self.show_sensing_overlay
+
     def select_algorithm(self, idx: int, state: GameState) -> None:
-        """Switch the pathfinding algorithm across all ghosts."""
         if 0 <= idx < len(self.algorithms):
             self.selected_algo_idx = idx
             _, algo_cls = self.algorithms[idx]
             state.set_pathfinder(algo_cls())
 
-    def handle_event(self, event: pygame.event.Event, state: GameState) -> None:
-        """Handle mouse clicks and keyboard shortcuts for algorithm switching."""
-        # 1. Mouse Click Support
+    def _sync_from_game(self, game: Game | None) -> None:
+        if game is None:
+            return
+        try:
+            idx = self.agent_names.index(game.selected_agent_key)
+            self.selected_agent_idx = idx
+        except ValueError:
+            pass
+
+    def handle_event(
+        self,
+        event: pygame.event.Event,
+        state: GameState,
+        game: Game | None = None,
+    ) -> None:
+        """Handle mouse clicks and keyboard shortcuts."""
+        self._sync_from_game(game)
+
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             mx, my = event.pos
+
+            if self.mode_button_rect.collidepoint(mx, my) and game is not None:
+                game.set_ai_mode(not game.ai_mode)
+                return
+
+            if self.restart_button_rect.collidepoint(mx, my):
+                state.restart()
+                if game is not None:
+                    game.on_game_restarted()
+                return
+
+            for idx, rect in enumerate(self.agent_button_rects):
+                if rect.collidepoint(mx, my) and game is not None:
+                    self.selected_agent_idx = idx
+                    game.set_agent_by_key(self.agent_names[idx])
+                    return
+
+            if game is not None:
+                if self.depth_minus_rect.collidepoint(mx, my):
+                    game.set_search_depth(game.search_depth - 1)
+                    return
+                if self.depth_plus_rect.collidepoint(mx, my):
+                    game.set_search_depth(game.search_depth + 1)
+                    return
+                if self.radius_minus_rect.collidepoint(mx, my):
+                    game.set_sensing_radius(game.sensing_radius - 1)
+                    return
+                if self.radius_plus_rect.collidepoint(mx, my):
+                    game.set_sensing_radius(game.sensing_radius + 1)
+                    return
+
             for idx, rect in enumerate(self.algo_button_rects):
                 if rect.collidepoint(mx, my):
                     self.select_algorithm(idx, state)
                     return
+
             if self.overlay_button_rect.collidepoint(mx, my):
                 self.toggle_overlay()
                 return
+            if self.sensing_button_rect.collidepoint(mx, my):
+                self.toggle_sensing_overlay()
+                return
 
-        # 2. Keyboard Shortcuts (QWERTY, AZERTY & Numpad)
         if event.type == pygame.KEYDOWN:
-            # Path overlay toggle
             if event.key in (pygame.K_o, pygame.K_TAB):
                 self.toggle_overlay()
                 return
+            if event.key == pygame.K_i:
+                self.toggle_sensing_overlay()
+                return
+            if event.key == pygame.K_v and game is not None:
+                game.set_ai_mode(not game.ai_mode)
+                return
 
-            # Direct keycodes
             key_map = {
                 pygame.K_1: 0,
                 pygame.K_KP1: 0,
@@ -111,7 +174,6 @@ class ControlPanel:
                 self.select_algorithm(key_map[event.key], state)
                 return
 
-            # AZERTY unicode top-row mappings
             char = event.unicode
             if char in ("1", "&", "a", "A"):
                 self.select_algorithm(0, state)
@@ -123,93 +185,162 @@ class ControlPanel:
                 self.select_algorithm(3, state)
             elif char in ("o", "O"):
                 self.toggle_overlay()
+            elif char in ("i", "I"):
+                self.toggle_sensing_overlay()
 
-    def draw(self, screen: pygame.Surface, state: GameState) -> None:
+    def _draw_btn(
+        self,
+        screen: pygame.Surface,
+        rect: pygame.Rect,
+        label: str,
+        active: bool,
+        mouse_pos: tuple[int, int],
+        accent: tuple[int, int, int] = (130, 200, 255),
+    ) -> None:
+        hover = rect.collidepoint(mouse_pos)
+        if active:
+            bg = (40, 80, 130)
+            border = accent
+            fg = (255, 255, 255)
+        elif hover:
+            bg = (35, 45, 60)
+            border = (100, 120, 150)
+            fg = (225, 225, 240)
+        else:
+            bg = (25, 30, 40)
+            border = (50, 60, 75)
+            fg = (170, 170, 190)
+
+        pygame.draw.rect(screen, bg, rect, border_radius=4)
+        pygame.draw.rect(screen, border, rect, width=1, border_radius=4)
+        surf = self.font.render(label, True, fg)
+        screen.blit(surf, (rect.x + 8, rect.y + (rect.height - surf.get_height()) // 2))
+
+    def draw(
+        self,
+        screen: pygame.Surface,
+        state: GameState,
+        game: Game | None = None,
+    ) -> None:
         """Render control panel sidebar."""
+        self._sync_from_game(game)
         panel_rect = pygame.Rect(self.x, 0, self.width, screen.get_height())
         pygame.draw.rect(screen, (15, 18, 25), panel_rect)
         pygame.draw.line(screen, (40, 50, 70), (self.x, 0), (self.x, screen.get_height()), 2)
 
-        curr_y = 18
-
-        # Header Title
-        title_surf = self.title_font.render("AI CONTROL PANEL", True, (255, 215, 0))
-        screen.blit(title_surf, (self.x + 15, curr_y))
-        curr_y += 32
-
-        # Mode & Timers Section
-        mode_label = f"MODE: {state.global_mode}"
-        mode_color = (100, 255, 100) if state.global_mode == "SCATTER" else (255, 100, 100)
-        mode_surf = self.font.render(mode_label, True, mode_color)
-        screen.blit(mode_surf, (self.x + 15, curr_y))
-        curr_y += 20
-
-        timer_txt = f"Timer: {state.mode_timer:4.1f}s" if state.mode_timer != float("inf") else "Timer: INF"
-        if state.frightened_timer > 0.0:
-            timer_txt = f"FRIGHTENED: {state.frightened_timer:3.1f}s"
-        timer_surf = self.font.render(timer_txt, True, (200, 200, 220))
-        screen.blit(timer_surf, (self.x + 15, curr_y))
-        curr_y += 30
-
-        # Ghost Pathfinding Section Header
-        algo_title = self.title_font.render("GHOST PATHFINDING", True, (150, 200, 255))
-        screen.blit(algo_title, (self.x + 15, curr_y))
-        curr_y += 25
-
-        # Render Interactive Algorithm Buttons
         mouse_pos = pygame.mouse.get_pos()
+        y = 12
+
+        title = self.title_font.render("AI CONTROL PANEL", True, (255, 215, 0))
+        screen.blit(title, (self.x + 12, y))
+        y += 24
+
+        # Clock & mode timers
+        timer_txt = f"{state.mode_timer:4.1f}s" if state.mode_timer != float("inf") else "INF"
+        if state.frightened_timer > 0.0:
+            timer_txt = f"FRIGHT {state.frightened_timer:3.1f}s"
+        info_line = f"{state.global_mode} ({timer_txt}) | Clock: {state.clock:5.1f}s"
+        screen.blit(self.small_font.render(info_line, True, (200, 210, 230)), (self.x + 12, y))
+        y += 18
+
+        # Mode switch + Restart
+        is_ai = bool(game and game.ai_mode)
+        self.mode_button_rect = pygame.Rect(self.x + 12, y, self.width - 24, 24)
+        self._draw_btn(
+            screen,
+            self.mode_button_rect,
+            f"MODE: {'AUTONOMOUS [V]' if is_ai else 'MANUAL [V]'}",
+            is_ai,
+            mouse_pos,
+            accent=(100, 230, 140) if is_ai else (130, 200, 255),
+        )
+        y += 28
+
+        # Pac-Man AI agent buttons
+        screen.blit(self.font.render("PAC-MAN AGENT", True, (255, 220, 120)), (self.x + 12, y))
+        y += 18
+        btn_w = (self.width - 32) // 3
+        self.agent_button_rects = []
+        for i, label in enumerate(self.agent_names):
+            r = pygame.Rect(self.x + 12 + i * (btn_w + 4), y, btn_w, 22)
+            self.agent_button_rects.append(r)
+            self._draw_btn(screen, r, label, i == self.selected_agent_idx, mouse_pos)
+        y += 28
+
+        # Depth & Sensing radius controls
+        depth_val = game.search_depth if game else config.DEFAULT_SEARCH_DEPTH
+        radius_val = game.sensing_radius if game else config.DEFAULT_SENSING_RADIUS
+
+        self.depth_minus_rect = pygame.Rect(self.x + 12, y, 22, 20)
+        self.depth_plus_rect = pygame.Rect(self.x + 38, y, 22, 20)
+        self._draw_btn(screen, self.depth_minus_rect, "-", False, mouse_pos)
+        self._draw_btn(screen, self.depth_plus_rect, "+", False, mouse_pos)
+        screen.blit(self.small_font.render(f"Depth:{depth_val}", True, (220, 220, 235)), (self.x + 64, y + 3))
+
+        self.radius_minus_rect = pygame.Rect(self.x + 142, y, 22, 20)
+        self.radius_plus_rect = pygame.Rect(self.x + 168, y, 22, 20)
+        self._draw_btn(screen, self.radius_minus_rect, "-", False, mouse_pos)
+        self._draw_btn(screen, self.radius_plus_rect, "+", False, mouse_pos)
+        screen.blit(self.small_font.render(f"Rad:{radius_val}", True, (220, 220, 235)), (self.x + 194, y + 3))
+        y += 26
+
+        # Agent metrics
+        agent = game.current_agent if game else None
+        exp_n = getattr(agent, "last_expanded", 0)
+        dec_ms = getattr(agent, "last_decision_time_ms", 0.0)
+        eval_v = getattr(agent, "last_evaluation", 0.0)
+        screen.blit(
+            self.small_font.render(f"Agent Exp:{exp_n} | Time:{dec_ms:.1f}ms", True, (180, 220, 190)),
+            (self.x + 12, y),
+        )
+        y += 15
+        screen.blit(
+            self.small_font.render(f"Eval: {eval_v:.1f}", True, (180, 220, 190)),
+            (self.x + 12, y),
+        )
+        y += 22
+
+        # Ghost pathfinding section
+        screen.blit(self.font.render("GHOST SEARCH", True, (150, 200, 255)), (self.x + 12, y))
+        y += 18
+        self.algo_button_rects = []
         for i, (name, _) in enumerate(self.algorithms):
-            btn_rect = self.algo_button_rects[i]
-            is_active = (i == self.selected_algo_idx)
-            is_hover = btn_rect.collidepoint(mouse_pos)
+            r = pygame.Rect(self.x + 12, y + i * 25, self.width - 24, 22)
+            self.algo_button_rects.append(r)
+            self._draw_btn(screen, r, name, i == self.selected_algo_idx, mouse_pos)
+        y += len(self.algorithms) * 25 + 6
 
-            if is_active:
-                bg_col = (40, 80, 130)
-                border_col = (130, 200, 255)
-            elif is_hover:
-                bg_col = (35, 45, 60)
-                border_col = (100, 120, 150)
-            else:
-                bg_col = (25, 30, 40)
-                border_col = (50, 60, 75)
+        # Overlays & Restart
+        half_w = (self.width - 28) // 2
+        self.overlay_button_rect = pygame.Rect(self.x + 12, y, half_w, 22)
+        self.sensing_button_rect = pygame.Rect(self.x + 16 + half_w, y, half_w, 22)
+        self._draw_btn(
+            screen,
+            self.overlay_button_rect,
+            "PATH:ON [O]" if self.show_path_overlay else "PATH:OFF [O]",
+            self.show_path_overlay,
+            mouse_pos,
+            accent=(100, 220, 100),
+        )
+        self._draw_btn(
+            screen,
+            self.sensing_button_rect,
+            "SENS:ON [I]" if self.show_sensing_overlay else "SENS:OFF [I]",
+            self.show_sensing_overlay,
+            mouse_pos,
+            accent=(240, 190, 80),
+        )
+        y += 26
 
-            pygame.draw.rect(screen, bg_col, btn_rect, border_radius=4)
-            pygame.draw.rect(screen, border_col, btn_rect, width=1, border_radius=4)
+        self.restart_button_rect = pygame.Rect(self.x + 12, y, self.width - 24, 22)
+        self._draw_btn(screen, self.restart_button_rect, "RESTART GAME [R]", False, mouse_pos)
+        y += 28
 
-            text_col = (255, 255, 255) if is_active else (170, 170, 190)
-            algo_surf = self.font.render(name, True, text_col)
-            screen.blit(algo_surf, (btn_rect.x + 10, btn_rect.y + 6))
-
-        curr_y = self.overlay_button_rect.y
-
-        # Render Interactive Overlay Toggle Button
-        is_ov_hover = self.overlay_button_rect.collidepoint(mouse_pos)
-        ov_bg = (35, 55, 40) if self.show_path_overlay else (45, 30, 30)
-        if is_ov_hover:
-            ov_bg = (50, 75, 55) if self.show_path_overlay else (65, 40, 40)
-        ov_border = (100, 220, 100) if self.show_path_overlay else (220, 100, 100)
-
-        pygame.draw.rect(screen, ov_bg, self.overlay_button_rect, border_radius=4)
-        pygame.draw.rect(screen, ov_border, self.overlay_button_rect, width=1, border_radius=4)
-
-        ov_text = "PATH OVERLAY: ON [O]" if self.show_path_overlay else "PATH OVERLAY: OFF [O]"
-        ov_surf = self.font.render(ov_text, True, (255, 255, 255))
-        screen.blit(ov_surf, (self.overlay_button_rect.x + 10, self.overlay_button_rect.y + 6))
-
-        curr_y += 45
-
-        # Ghost Metrics Section
-        ghosts_title = self.title_font.render("GHOST METRICS", True, (255, 200, 150))
-        screen.blit(ghosts_title, (self.x + 15, curr_y))
-        curr_y += 25
-
+        # Ghost status summary
         for g in state.ghosts:
+            if y + 14 > screen.get_height():
+                break
             col = GHOST_COLORS.get(g.ghost_id, (200, 200, 200))
-            name_surf = self.font.render(f"{g.name}: {g.state.name}", True, col)
-            screen.blit(name_surf, (self.x + 15, curr_y))
-            curr_y += 18
-
-            stats_str = f"Path: {len(g.path)} | Exp: {g.last_expanded_nodes} ({g.last_search_time_ms:.1f}ms)"
-            stats_surf = self.small_font.render(stats_str, True, (170, 170, 190))
-            screen.blit(stats_surf, (self.x + 20, curr_y))
-            curr_y += 24
+            line = f"{g.name[:5]}:{g.state.name[:5]} P:{len(g.path)} E:{g.last_expanded_nodes}"
+            screen.blit(self.small_font.render(line, True, col), (self.x + 12, y))
+            y += 14

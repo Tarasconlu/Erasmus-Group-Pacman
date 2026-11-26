@@ -438,3 +438,104 @@ class GameState:
                     else:
                         self.reset_positions_after_death()
                     break
+
+    def legal_actions(self, agent_id: int = 0) -> list[str]:
+        """Return legal movements for agent (0=Pac-Man, 1..4=Ghosts)."""
+        if agent_id == 0:
+            tile = self.pacman.tile
+            legal = []
+            for d, (dx, dy) in config.DIRECTION_ORDER:
+                nbr = (tile[0] + dx, tile[1] + dy)
+                if self.maze.is_walkable(nbr, agent=0):
+                    legal.append(d)
+            return legal if legal else ["STOP"]
+        else:
+            ghost = next((g for g in self.ghosts if g.ghost_id == agent_id), None)
+            if not ghost or ghost.state in (GhostState.IN_HOUSE, GhostState.EATEN):
+                return ["STOP"]
+            nbrs = self.maze.neighbours(ghost.tile, agent=agent_id)
+            opp = OPPOSITE_DIRECTIONS.get(ghost.direction, "NONE")
+            opp_dx, opp_dy = DIRECTIONS.get(opp, (0, 0))
+            banned_tile = (ghost.tile[0] + opp_dx, ghost.tile[1] + opp_dy)
+            valid = [n for n in nbrs if n != banned_tile]
+            if not valid:
+                valid = nbrs
+            actions = []
+            for d, (dx, dy) in config.DIRECTION_ORDER:
+                target_n = (ghost.tile[0] + dx, ghost.tile[1] + dy)
+                if target_n in valid:
+                    actions.append(d)
+            return actions if actions else ["STOP"]
+
+    def copy(self) -> GameState:
+        """Create a deep copy of the game state for simulation."""
+        new_state = copy.copy(self)
+        new_state.pacman = copy.copy(self.pacman)
+        new_state.ghosts = [copy.copy(g) for g in self.ghosts]
+        new_state.dots = set(self.dots)
+        new_state.energizers = set(self.energizers)
+        new_state.events = []
+        return new_state
+
+    def observe(self, radius: int = config.DEFAULT_SENSING_RADIUS) -> GameState:
+        """Return a state copy containing only ghosts within Manhattan distance r."""
+        obs = self.copy()
+        px, py = obs.pacman.tile
+        sensed = []
+        for g in obs.ghosts:
+            gx, gy = g.tile
+            manhattan = abs(px - gx) + abs(py - gy)
+            if manhattan <= radius:
+                sensed.append(g)
+        obs.ghosts = sensed
+        return obs
+
+    def successor(self, agent_id: int, action: str) -> GameState:
+        """Return a new state resulting from the given agent's action (Simplified model)."""
+        next_state = self.copy()
+        if action == "STOP":
+            return next_state
+
+        dx, dy = DIRECTIONS.get(action, (0, 0))
+
+        if agent_id == 0:
+            # Pac-Man move
+            new_tile = (next_state.pacman.tile[0] + dx, next_state.pacman.tile[1] + dy)
+            if next_state.maze.is_walkable(new_tile, agent=0):
+                next_state.pacman.tile = new_tile
+                next_state.pacman.x = float(new_tile[0])
+                next_state.pacman.y = float(new_tile[1])
+                next_state.pacman.direction = action
+
+                # Eating collectibles in simulation
+                if new_tile in next_state.dots:
+                    next_state.dots.remove(new_tile)
+                    next_state.score += config.SCORE_DOT
+                elif new_tile in next_state.energizers:
+                    next_state.energizers.remove(new_tile)
+                    next_state.score += config.SCORE_ENERGIZER
+                    for g in next_state.ghosts:
+                        if g.state in (GhostState.CHASE, GhostState.SCATTER):
+                            g.state = GhostState.FRIGHTENED
+        else:
+            # Ghost move
+            ghost = next((g for g in next_state.ghosts if g.ghost_id == agent_id), None)
+            if ghost and ghost.state not in (GhostState.IN_HOUSE, GhostState.EATEN):
+                new_tile = (ghost.tile[0] + dx, ghost.tile[1] + dy)
+                if next_state.maze.is_walkable(new_tile, agent=agent_id):
+                    ghost.tile = new_tile
+                    ghost.x = float(new_tile[0])
+                    ghost.y = float(new_tile[1])
+                    ghost.direction = action
+
+        # Check collision in simulated successor
+        px, py = next_state.pacman.tile
+        for g in next_state.ghosts:
+            if g.state == GhostState.FRIGHTENED and g.tile == (px, py):
+                next_state.score += config.SCORE_GHOST_1
+                g.state = GhostState.EATEN
+            elif g.state in (GhostState.CHASE, GhostState.SCATTER) and g.tile == (px, py):
+                next_state.score += config.SCORE_CAUGHT_PENALTY
+                next_state.is_lost = True
+
+        return next_state
