@@ -4,10 +4,10 @@ Initializes Pygame, drives the main 60 FPS loop, coordinates input,
 ghost search algorithms, Pac-Man AI controllers, and the control panel.
 """
 from __future__ import annotations
-import math
 import pygame
 from pacman import config
-from pacman.agents import AlphaBetaAgent, MinimaxAgent, PacManController, ReflexAgent
+from pacman.agents import PacManController, ReflexAgent
+from pacman.headless import create_agent, is_pacman_near_tile_center
 from pacman.model.game_state import GameState
 from pacman.model.maze import Maze
 from pacman.view.control_panel import ControlPanel
@@ -61,6 +61,8 @@ class Game:
         self._last_ai_tile: tuple[int, int] | None = None
 
         self.set_agent_by_key(agent_name)
+        if self.ai_mode:
+            self.state.start_game()
 
         if ghost_algo:
             algo_map = {
@@ -93,16 +95,7 @@ class Game:
         self.sensing_radius = max(1, int(radius))
 
     def set_agent_by_key(self, key: str) -> None:
-        norm = (key or "Reflex").strip().lower()
-        if norm in ("minimax",):
-            self.selected_agent_key = "Minimax"
-            self.current_agent = MinimaxAgent(depth=self.search_depth)
-        elif norm in ("alphabeta", "alpha-beta", "alpha_beta", "ab"):
-            self.selected_agent_key = "AlphaBeta"
-            self.current_agent = AlphaBetaAgent(depth=self.search_depth)
-        else:
-            self.selected_agent_key = "Reflex"
-            self.current_agent = ReflexAgent()
+        self.selected_agent_key, self.current_agent = create_agent(key, depth=self.search_depth)
         self._last_ai_tile = None
 
     def on_game_restarted(self) -> None:
@@ -111,9 +104,7 @@ class Game:
             self.current_agent.reset_stats()
 
     def _is_pacman_near_tile_center(self) -> bool:
-        pac = self.state.pacman
-        tx, ty = float(pac.tile[0]), float(pac.tile[1])
-        return math.hypot(pac.x - tx, pac.y - ty) <= 0.18
+        return is_pacman_near_tile_center(self.state)
 
     def _step_autonomous_pacman(self) -> None:
         if not self.ai_mode:
@@ -128,7 +119,7 @@ class Game:
             return
 
         pac_tile = self.state.pacman.tile
-        if pac_tile != self._last_ai_tile and self._is_pacman_near_tile_center():
+        if (pac_tile != self._last_ai_tile or self.state.pacman.direction == "NONE") and self._is_pacman_near_tile_center():
             obs = self.state.observe(self.sensing_radius)
             action = self.current_agent.get_action(obs)
             self._last_ai_tile = pac_tile
@@ -147,7 +138,7 @@ class Game:
                 if event.type == pygame.QUIT:
                     self.is_running = False
                 else:
-                    self.controller.handle_event(event, self.state, self.sound_manager)
+                    self.controller.handle_event(event, self.state, self.sound_manager, game=self)
                     self.control_panel.handle_event(event, self.state, game=self)
 
             self._step_autonomous_pacman()
@@ -162,6 +153,8 @@ class Game:
                 self.state,
                 is_muted=self.sound_manager.muted,
                 show_path_overlay=self.control_panel.show_path_overlay,
+                show_sensing_overlay=self.control_panel.show_sensing_overlay,
+                sensing_radius=self.sensing_radius,
             )
             self.control_panel.draw(self.screen, self.state, game=self)
 

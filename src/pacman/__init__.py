@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from pacman!")
+"""Pac-Man AI package (UTCN Artificial Intelligence Project)."""

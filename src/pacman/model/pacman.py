@@ -89,7 +89,6 @@ class PacMan:
         if self.desired_direction != "NONE" and self.desired_direction != self.direction:
             # Check if near tile center perpendicular to desired movement
             ddx, ddy = DIRECTIONS[self.desired_direction]
-            can_turn = False
             target_tile = (curr_tile_x + ddx, curr_tile_y + ddy)
 
             # Warp tunnel check for turning target

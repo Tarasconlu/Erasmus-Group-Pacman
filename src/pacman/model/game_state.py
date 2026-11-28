@@ -334,18 +334,14 @@ class GameState:
                 if ghost.state == GhostState.FRIGHTENED:
                     # Frightened ghosts choose randomly at intersections without reversing
                     nbrs = self.maze.neighbours(ghost.tile, agent=ghost.ghost_id)
-                    opp = OPPOSITE_DIRECTIONS.get(ghost.direction, "NONE")
-                    opp_dx, opp_dy = DIRECTIONS.get(opp, (0, 0))
-                    banned_tile = (ghost.tile[0] + opp_dx, ghost.tile[1] + opp_dy)
+                    banned_tile = self._get_banned_tile(ghost)
                     valid_exits = [n for n in nbrs if n != banned_tile]
                     chosen = random.choice(valid_exits) if valid_exits else (random.choice(nbrs) if nbrs else ghost.tile)
                     ghost.next_tile = chosen
                     ghost.path = [chosen]
                 else:
                     # Planned pathfinding (A*, BFS, DFS, Greedy)
-                    opp = OPPOSITE_DIRECTIONS.get(ghost.direction, "NONE")
-                    opp_dx, opp_dy = DIRECTIONS.get(opp, (0, 0))
-                    banned_tile = (ghost.tile[0] + opp_dx, ghost.tile[1] + opp_dy)
+                    banned_tile = self._get_banned_tile(ghost)
 
                     t0 = time.perf_counter()
                     path, expanded = self.pathfinder.find_path(
@@ -439,13 +435,26 @@ class GameState:
                         self.reset_positions_after_death()
                     break
 
+    def _get_banned_tile(self, ghost: Ghost) -> Tile:
+        """Compute the tile immediately behind a ghost, accounting for warp tunnels."""
+        opp = OPPOSITE_DIRECTIONS.get(ghost.direction, "NONE")
+        opp_dx, opp_dy = DIRECTIONS.get(opp, (0, 0))
+        return self._step_tile(ghost.tile, opp_dx, opp_dy)
+
+    def _step_tile(self, tile: Tile, dx: int, dy: int) -> Tile:
+        """Advance one grid step from tile, wrapping through warp tunnels when applicable."""
+        nx, ny = tile[0] + dx, tile[1] + dy
+        if tile in self.maze.warp_tunnels and (nx < 0 or nx >= self.maze.width):
+            return self.maze.warp_tunnels[tile]
+        return (nx, ny)
+
     def legal_actions(self, agent_id: int = 0) -> list[str]:
         """Return legal movements for agent (0=Pac-Man, 1..4=Ghosts)."""
         if agent_id == 0:
             tile = self.pacman.tile
             legal = []
             for d, (dx, dy) in config.DIRECTION_ORDER:
-                nbr = (tile[0] + dx, tile[1] + dy)
+                nbr = self._step_tile(tile, dx, dy)
                 if self.maze.is_walkable(nbr, agent=0):
                     legal.append(d)
             return legal if legal else ["STOP"]
@@ -454,15 +463,13 @@ class GameState:
             if not ghost or ghost.state in (GhostState.IN_HOUSE, GhostState.EATEN):
                 return ["STOP"]
             nbrs = self.maze.neighbours(ghost.tile, agent=agent_id)
-            opp = OPPOSITE_DIRECTIONS.get(ghost.direction, "NONE")
-            opp_dx, opp_dy = DIRECTIONS.get(opp, (0, 0))
-            banned_tile = (ghost.tile[0] + opp_dx, ghost.tile[1] + opp_dy)
+            banned_tile = self._get_banned_tile(ghost)
             valid = [n for n in nbrs if n != banned_tile]
             if not valid:
                 valid = nbrs
             actions = []
             for d, (dx, dy) in config.DIRECTION_ORDER:
-                target_n = (ghost.tile[0] + dx, ghost.tile[1] + dy)
+                target_n = self._step_tile(ghost.tile, dx, dy)
                 if target_n in valid:
                     actions.append(d)
             return actions if actions else ["STOP"]
@@ -474,6 +481,7 @@ class GameState:
         new_state.ghosts = [copy.copy(g) for g in self.ghosts]
         new_state.dots = set(self.dots)
         new_state.energizers = set(self.energizers)
+        new_state.fruit_events_triggered = set(self.fruit_events_triggered)
         new_state.events = []
         return new_state
 
@@ -500,7 +508,7 @@ class GameState:
 
         if agent_id == 0:
             # Pac-Man move
-            new_tile = (next_state.pacman.tile[0] + dx, next_state.pacman.tile[1] + dy)
+            new_tile = next_state._step_tile(next_state.pacman.tile, dx, dy)
             if next_state.maze.is_walkable(new_tile, agent=0):
                 next_state.pacman.tile = new_tile
                 next_state.pacman.x = float(new_tile[0])
@@ -517,11 +525,14 @@ class GameState:
                     for g in next_state.ghosts:
                         if g.state in (GhostState.CHASE, GhostState.SCATTER):
                             g.state = GhostState.FRIGHTENED
+
+                if not next_state.dots and not next_state.energizers:
+                    next_state.is_won = True
         else:
             # Ghost move
             ghost = next((g for g in next_state.ghosts if g.ghost_id == agent_id), None)
             if ghost and ghost.state not in (GhostState.IN_HOUSE, GhostState.EATEN):
-                new_tile = (ghost.tile[0] + dx, ghost.tile[1] + dy)
+                new_tile = next_state._step_tile(ghost.tile, dx, dy)
                 if next_state.maze.is_walkable(new_tile, agent=agent_id):
                     ghost.tile = new_tile
                     ghost.x = float(new_tile[0])

@@ -20,6 +20,12 @@ class ReflexAgent(PacManController):
         self.last_decision_time_ms: float = 0.0
         self.last_evaluation: float = 0.0
 
+    def reset_stats(self) -> None:
+        """Reset per-decision telemetry counters."""
+        self.last_expanded = 0
+        self.last_decision_time_ms = 0.0
+        self.last_evaluation = 0.0
+
     def get_action(self, state: GameState) -> str:
         t0 = time.perf_counter()
         legal = state.legal_actions(0)

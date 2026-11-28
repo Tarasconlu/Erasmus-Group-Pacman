@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Optional
 from pacman import config
 
 if TYPE_CHECKING:
-    from pacman.model.maze import Maze, Tile
+    from pacman.model.maze import Tile
     from pacman.model.personalities import Personality
 
 # Movement directions

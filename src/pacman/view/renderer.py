@@ -10,7 +10,6 @@ import pygame
 from typing import TYPE_CHECKING
 from pacman import config
 from pacman.model.ghost import Ghost, GhostState
-from pacman.model.pacman import DIRECTIONS
 
 if TYPE_CHECKING:
     from pacman.model.game_state import GameState
@@ -57,6 +56,8 @@ class Renderer:
         state: GameState,
         is_muted: bool = False,
         show_path_overlay: bool = True,
+        show_sensing_overlay: bool = False,
+        sensing_radius: int = config.DEFAULT_SENSING_RADIUS,
     ) -> None:
         """Render the complete frame."""
         # 1. Fill game board area
@@ -70,20 +71,24 @@ class Renderer:
         # 3. Draw Collectibles & Fruit
         self._draw_collectibles(screen, state)
 
-        # 4. Draw Path Overlay (US2.6)
+        # 4. Draw Sensing Radius Overlay (US3.1)
+        if show_sensing_overlay:
+            self._draw_sensing_overlay(screen, state, sensing_radius)
+
+        # 5. Draw Path Overlay (US2.6)
         if show_path_overlay:
             self._draw_path_overlay(screen, state)
 
-        # 5. Draw Pac-Man
+        # 6. Draw Pac-Man
         self._draw_pacman(screen, state)
 
-        # 6. Draw Ghosts (US2.1, US2.4, US2.5)
+        # 7. Draw Ghosts (US2.1, US2.4, US2.5)
         self._draw_ghosts(screen, state)
 
-        # 7. Draw HUD (Score, Lives, Timers, Mute status)
+        # 8. Draw HUD (Score, Lives, Timers, Mute status)
         self._draw_hud(screen, state, is_muted)
 
-        # 8. Draw Overlays (Start Screen, Paused, Victory, Game Over)
+        # 9. Draw Overlays (Start Screen, Paused, Victory, Game Over)
         self._draw_overlays(screen, state)
 
     def _draw_maze(self, screen: pygame.Surface, state: GameState) -> None:
@@ -142,6 +147,43 @@ class Renderer:
             pygame.draw.circle(screen, COLOR_FRUIT_CHERRY, (fcx + r, fcy + r // 2), r)
             pygame.draw.line(screen, COLOR_FRUIT_STEM, (fcx - r, fcy), (fcx, fcy - r), 2)
             pygame.draw.line(screen, COLOR_FRUIT_STEM, (fcx + r, fcy), (fcx, fcy - r), 2)
+
+    def _draw_sensing_overlay(
+        self,
+        screen: pygame.Surface,
+        state: GameState,
+        sensing_radius: int,
+    ) -> None:
+        """Draw the Manhattan sensing diamond around Pac-Man and highlight detected ghosts."""
+        ts = self.tile_size
+        hud = self.hud_height
+        board_w = state.maze.width * ts
+        maze_h = state.maze.height * ts
+
+        px, py = state.pacman.tile
+        cx = int(px * ts + ts // 2)
+        cy = int(py * ts + ts // 2)
+        r_px = int((sensing_radius + 0.5) * ts)
+
+        diamond = [
+            (cx, cy - r_px),
+            (cx + r_px, cy),
+            (cx, cy + r_px),
+            (cx - r_px, cy),
+        ]
+        overlay = pygame.Surface((board_w, maze_h), pygame.SRCALPHA)
+        pygame.draw.polygon(overlay, (255, 200, 60, 28), diamond)
+        pygame.draw.polygon(overlay, (255, 200, 60, 140), diamond, width=2)
+        screen.blit(overlay, (0, hud))
+
+        # Highlight ghosts inside Manhattan sensing radius
+        ghost_ring_r = int(ts // 2) + 3
+        for ghost in state.ghosts:
+            gx, gy = ghost.tile
+            if abs(px - gx) + abs(py - gy) <= sensing_radius:
+                gcx = int(ghost.x * ts + ts // 2)
+                gcy = int(ghost.y * ts + ts // 2 + hud)
+                pygame.draw.circle(screen, (255, 220, 80), (gcx, gcy), ghost_ring_r, width=2)
 
     def _draw_path_overlay(self, screen: pygame.Surface, state: GameState) -> None:
         """Draw path trails and target markers in ghost colors (US2.6)."""
@@ -240,7 +282,6 @@ class Renderer:
             # 1. Draw Body & Wavy Tentacles
             if body_color is not None:
                 # Top half circle
-                top_rect = pygame.Rect(cx - r, cy - r, 2 * r, 2 * r)
                 pygame.draw.circle(screen, body_color, (cx, cy), r)
                 # Lower rectangular skirt
                 skirt_rect = pygame.Rect(cx - r, cy, 2 * r, r)

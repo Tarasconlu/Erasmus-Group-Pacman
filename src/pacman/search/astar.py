@@ -45,7 +45,7 @@ class AStarPathFinder(PathFinder):
         expanded_nodes = 0
 
         while pq:
-            f_score, _, g_cost, curr = heapq.heappop(pq)
+            _, _, g_cost, curr = heapq.heappop(pq)
 
             if curr == valid_goal and curr != start:
                 path: list[Tile] = []

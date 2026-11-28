@@ -159,27 +159,29 @@ class ControlPanel:
             key_map = {
                 pygame.K_1: 0,
                 pygame.K_KP1: 0,
-                pygame.K_a: 0,
                 pygame.K_2: 1,
                 pygame.K_KP2: 1,
                 pygame.K_b: 1,
                 pygame.K_3: 2,
                 pygame.K_KP3: 2,
-                pygame.K_d: 2,
                 pygame.K_4: 3,
                 pygame.K_KP4: 3,
                 pygame.K_g: 3,
             }
+            if game is None or game.ai_mode:
+                key_map[pygame.K_a] = 0
+                key_map[pygame.K_d] = 2
             if event.key in key_map:
                 self.select_algorithm(key_map[event.key], state)
                 return
 
             char = event.unicode
-            if char in ("1", "&", "a", "A"):
+            is_ai_or_unlinked = game is None or game.ai_mode
+            if char in ("1", "&") or (is_ai_or_unlinked and char in ("a", "A")):
                 self.select_algorithm(0, state)
             elif char in ("2", "é", "b", "B"):
                 self.select_algorithm(1, state)
-            elif char in ("3", '"', "d", "D"):
+            elif char in ("3", '"') or (is_ai_or_unlinked and char in ("d", "D")):
                 self.select_algorithm(2, state)
             elif char in ("4", "'", "g", "G"):
                 self.select_algorithm(3, state)
