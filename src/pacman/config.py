@@ -76,6 +76,17 @@ DEFAULT_SENSING_RADIUS: int = 8     # Manhattan distance
 AUTONOMOUS_TIMEOUT: float = 180.0   # 3 minutes of game time in seconds
 DEFAULT_SEARCH_DEPTH: int = 2       # Default minimax/alphabeta depth
 
+# Autonomous Evaluation & Anti-Oscillation Weights
+AI_FOOD_REMAINING_PENALTY: float = 100.0
+AI_NEAREST_FOOD_WEIGHT: float = 45.0
+AI_FRIGHTENED_GHOST_WEIGHT: float = 220.0
+AI_DANGER_GHOST_IMMEDIATE_PENALTY: float = 2500.0
+AI_DANGER_GHOST_RADIUS: int = 6
+AI_DANGER_GHOST_WEIGHT: float = 600.0
+AI_REVERSAL_PENALTY: float = 4.0
+AI_REVISIT_PENALTY: float = 8.0
+AI_RECENT_TILE_WINDOW: int = 12
+
 # Tie-Breaking & Search Order (Project rule: Up, Left, Down, Right)
 # Identified by direction vectors: (dx, dy) where y grows downwards
 DIRECTION_ORDER: list[tuple[str, tuple[int, int]]] = [

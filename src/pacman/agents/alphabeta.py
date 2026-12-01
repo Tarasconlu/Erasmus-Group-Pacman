@@ -18,7 +18,8 @@ class AlphaBetaAgent(SearchAgent):
 
     def get_action(self, state: GameState) -> str:
         t0 = time.perf_counter()
-        self.reset_stats()
+        self._reset_decision_telemetry()
+        self._prepare_anti_pingpong(state)
 
         legal = state.legal_actions(0)
         if not legal:
@@ -32,38 +33,38 @@ class AlphaBetaAgent(SearchAgent):
             if g.state not in (GhostState.IN_HOUSE, GhostState.EATEN)
         ]
 
-        alpha = float("-inf")
-        beta = float("inf")
         best_action = legal[0]
         best_val = float("-inf")
 
         for action in legal:
+            adj = self._root_action_adjustment(state, action)
             nxt = state.successor(0, action)
             self.last_expanded += 1
+            child_alpha = (best_val - adj) if best_val > float("-inf") else float("-inf")
             if active_ghost_ids:
-                val = self._min_value(
+                raw_val = self._min_value(
                     nxt,
                     depth=self.depth,
                     ghost_idx=0,
                     ghost_ids=active_ghost_ids,
-                    alpha=alpha,
-                    beta=beta,
+                    alpha=child_alpha,
+                    beta=float("inf"),
                 )
             else:
-                val = self._max_value(
+                raw_val = self._max_value(
                     nxt,
                     depth=self.depth - 1,
                     ghost_ids=active_ghost_ids,
-                    alpha=alpha,
-                    beta=beta,
+                    alpha=child_alpha,
+                    beta=float("inf"),
                 )
 
+            val = raw_val + adj
             if val > best_val:
                 best_val = val
                 best_action = action
-            if best_val > alpha:
-                alpha = best_val
 
+        self._record_decision(state)
         self.last_evaluation = best_val
         self.last_decision_time_ms = (time.perf_counter() - t0) * 1000.0
         return best_action

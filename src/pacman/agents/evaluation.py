@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from pacman import config
 from pacman.model.ghost import GhostState
 
 if TYPE_CHECKING:
@@ -15,12 +16,9 @@ def _manhattan(a: tuple[int, int], b: tuple[int, int]) -> int:
 def evaluate_state(state: GameState) -> float:
     """Evaluate a game state from Pac-Man's perspective (higher is better).
 
-    Weights:
-    - Base score (`state.score`) + remaining food penalty (-15 per food item)
-    - Nearest food bonus (+120 / (dist + 1)) to encourage progress
-    - Dangerous ghost penalty (-400 / dist for ghosts at Manhattan dist <= 4)
-    - Frightened ghost bonus (+180 / (dist + 1)) when safe to chase
-    - Win / lose terminal adjustments
+    Uses exact maze shortest-path distances (respecting walls and warp tunnels)
+    and calibrated food weights so consuming a dot is always strictly better
+    than hovering next to it, plus a smooth ghost danger curve without cliffs.
     """
     if getattr(state, "is_won", False):
         return float(state.score) + 10000.0
@@ -29,25 +27,31 @@ def evaluate_state(state: GameState) -> float:
 
     score = float(state.score)
     pac_tile = state.pacman.tile
+    maze = state.maze
 
-    foods = list(state.dots) + list(state.energizers)
-    remaining_food = len(foods)
-    score -= 15.0 * remaining_food
+    all_food = state.dots | state.energizers
+    remaining_food = len(all_food)
+    score -= config.AI_FOOD_REMAINING_PENALTY * remaining_food
 
-    if foods:
-        nearest_food_dist = min(_manhattan(pac_tile, f) for f in foods)
-        score += 120.0 / (nearest_food_dist + 1.0)
+    if remaining_food > 0:
+        nearest_food_dist = maze.nearest_target_distance(pac_tile, all_food)
+        if nearest_food_dist is None:
+            nearest_food_dist = min(_manhattan(pac_tile, f) for f in all_food)
+        score += config.AI_NEAREST_FOOD_WEIGHT / (nearest_food_dist + 1.0)
+
+    danger_radius = config.AI_DANGER_GHOST_RADIUS
+    danger_cutoff_inv = 1.0 / (danger_radius + 1.0)
 
     for ghost in getattr(state, "ghosts", []):
         if ghost.state == GhostState.IN_HOUSE or ghost.state == GhostState.EATEN:
             continue
-        dist = _manhattan(pac_tile, ghost.tile)
+        dist = maze.shortest_distance(pac_tile, ghost.tile)
         if ghost.state == GhostState.FRIGHTENED:
-            score += 180.0 / (dist + 1.0)
+            score += config.AI_FRIGHTENED_GHOST_WEIGHT / (dist + 1.0)
         elif ghost.state in (GhostState.CHASE, GhostState.SCATTER):
             if dist <= 1:
-                score -= 2500.0
-            elif dist <= 4:
-                score -= 400.0 / dist
+                score -= config.AI_DANGER_GHOST_IMMEDIATE_PENALTY
+            elif dist <= danger_radius:
+                score -= config.AI_DANGER_GHOST_WEIGHT * ((1.0 / dist) - danger_cutoff_inv)
 
     return score

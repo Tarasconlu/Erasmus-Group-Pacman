@@ -57,6 +57,10 @@ class Maze:
         # 2D grid of characters
         self.grid: list[list[str]] = []
 
+        # Lazy caches for O(1) Pac-Man shortest-path queries
+        self._pac_nbrs_cache: dict[Tile, tuple[Tile, ...]] | None = None
+        self._pac_dist_cache: dict[Tile, dict[Tile, int]] = {}
+
         self._parse_and_validate()
 
     @classmethod
@@ -233,6 +237,85 @@ class Maze:
                 result.append(neighbor)
 
         return result
+
+    def _ensure_pac_graph(self) -> dict[Tile, tuple[Tile, ...]]:
+        """Lazily build the static adjacency graph for Pac-Man walkable tiles."""
+        if self._pac_nbrs_cache is None:
+            graph: dict[Tile, tuple[Tile, ...]] = {}
+            for y in range(self.height):
+                for x in range(self.width):
+                    tile = (x, y)
+                    if self.is_walkable(tile, agent=0):
+                        graph[tile] = tuple(self.neighbours(tile, agent=0))
+            self._pac_nbrs_cache = graph
+        return self._pac_nbrs_cache
+
+    def _distances_from(self, start: Tile) -> dict[Tile, int]:
+        """Return cached BFS shortest-path distances from `start` to all Pac-Man tiles."""
+        cached = self._pac_dist_cache.get(start)
+        if cached is not None:
+            return cached
+
+        graph = self._ensure_pac_graph()
+        if start not in graph:
+            return {}
+
+        dist_map: dict[Tile, int] = {start: 0}
+        queue: deque[Tile] = deque([start])
+        while queue:
+            curr = queue.popleft()
+            next_d = dist_map[curr] + 1
+            for nbr in graph[curr]:
+                if nbr not in dist_map:
+                    dist_map[nbr] = next_d
+                    queue.append(nbr)
+
+        self._pac_dist_cache[start] = dist_map
+        return dist_map
+
+    def shortest_distance(self, start: Tile, goal: Tile) -> int:
+        """Return exact maze shortest-path distance between `start` and `goal` for Pac-Man."""
+        if start == goal:
+            return 0
+        dist_map = self._distances_from(start)
+        d = dist_map.get(goal)
+        if d is not None:
+            return d
+
+        # Fallback if goal is on a ghost-only tile (e.g. door '-') adjacent to corridor
+        best = min((dist_map[n] + 1 for n in self.neighbours(goal, agent=1) if n in dist_map), default=None)
+        if best is not None:
+            return best
+        return abs(start[0] - goal[0]) + abs(start[1] - goal[1])
+
+    def nearest_target_distance(self, start: Tile, targets: set[Tile]) -> int | None:
+        """Return exact maze shortest-path distance from `start` to the nearest tile in `targets`."""
+        if not targets:
+            return None
+        if start in targets:
+            return 0
+
+        dist_map = self._distances_from(start)
+        if not dist_map:
+            return min(abs(start[0] - t[0]) + abs(start[1] - t[1]) for t in targets)
+
+        if len(targets) <= 16:
+            return min((dist_map[t] for t in targets if t in dist_map), default=None)
+
+        # Early-exit BFS is faster when many food items remain on the board
+        graph = self._ensure_pac_graph()
+        visited: set[Tile] = {start}
+        queue: deque[tuple[Tile, int]] = deque([(start, 0)])
+        while queue:
+            curr, d = queue.popleft()
+            nd = d + 1
+            for nbr in graph[curr]:
+                if nbr in targets:
+                    return nd
+                if nbr not in visited:
+                    visited.add(nbr)
+                    queue.append((nbr, nd))
+        return None
 
     def _validate_no_dead_ends(self) -> None:
         """Ensure no corridor tile is a dead end (must have at least 2 walkable neighbors)."""

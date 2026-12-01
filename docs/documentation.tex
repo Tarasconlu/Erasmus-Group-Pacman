@@ -238,24 +238,25 @@ Both maps pass our automated validation pipeline:
 
 Our heuristic evaluation function \texttt{evaluate\_state(state)} scores simulation states from Pac-Man's perspective (higher values represent more favorable states):
 \[
-    \mathit{eval}(s) = \mathit{score}(s) - 15 \cdot N_{\text{food}}(s) + \frac{120}{d_{\text{food}}(s) + 1} + \sum_{g \in \mathcal{G}_{\text{fright}}} \frac{180}{d(p, g) + 1} - \sum_{g \in \mathcal{G}_{\text{danger}}} \mathit{pen}(d(p, g))
+    \mathit{eval}(s) = \mathit{score}(s) - 100 \cdot N_{\text{food}}(s) + \frac{45}{d_{\text{food}}(s) + 1} + \sum_{g \in \mathcal{G}_{\text{fright}}} \frac{220}{d(p, g) + 1} - \sum_{g \in \mathcal{G}_{\text{danger}}} \mathit{pen}(d(p, g))
 \]
-where $\mathit{pen}(d) = 2500$ for Manhattan distance $d \le 1$ and $400 / d$ for $1 < d \le 4$. Terminal winning states add $+10000$ while terminal losing states subtract $10000$.
+where $d_{\text{food}}(s)$ and $d(p, g)$ are exact shortest-path maze distances (respecting walls and warp tunnels via cached BFS), and $\mathit{pen}(d) = 2500$ for $d \le 1$, $\mathit{pen}(d) = 600 \cdot \left(\frac{1}{d} - \frac{1}{7}\right)$ for $1 < d \le 6$, and $0$ for $d > 6$. Terminal winning states add $+10000$ while terminal losing states subtract $10000$. At the root decision level, a shared anti-oscillation adjustment in \texttt{PacManController} applies $-4.0$ for an immediate $180^\circ$ reversal and $-8.0$ per revisit within a 12-tile sliding window (reset whenever food is eaten or Pac-Man respawns) to prevent ping-pong loops without overriding survival or pellet capture.
 
 \begin{table}[H]
     \centering
-    \caption{Features and weights of the evaluation function.}
+    \caption{Features and weights of the evaluation function and anti-oscillation terms.}
     \label{tab:features}
     \begin{tabularx}{\textwidth}{@{}l X r@{}}
         \toprule
         \textbf{Feature} & \textbf{Meaning} & \textbf{Weight / Value} \\
         \midrule
         $\mathit{score}(s)$ & Current game score & $+1.0\times$ \\
-        $N_{\text{food}}(s)$ & Remaining dots and energizers & $-15.0$ / item \\
-        $d_{\text{food}}(s)$ & Manhattan distance to nearest pellet & $+120 / (d + 1)$ \\
-        Frightened ghosts & Incentive to chase edible ghosts & $+180 / (d + 1)$ \\
+        $N_{\text{food}}(s)$ & Remaining dots and energizers & $-100.0$ / item \\
+        $d_{\text{food}}(s)$ & Shortest maze distance to nearest pellet & $+45 / (d + 1)$ \\
+        Frightened ghosts & Incentive to chase edible ghosts & $+220 / (d + 1)$ \\
         Active ghost ($d \le 1$) & Immediate danger penalty adjacent to Pac-Man & $-2500.0$ \\
-        Active ghost ($1 < d \le 4$) & Proximity penalty for nearby active ghosts & $-400.0 / d$ \\
+        Active ghost ($1 < d \le 6$) & Smooth proximity penalty for nearby active ghosts & $-600.0 \cdot (1/d - 1/7)$ \\
+        Root reversal / revisit & Anti-ping-pong momentum and 12-tile loop memory & $-4.0$ / $-8.0 \cdot \text{visits}$ \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -264,9 +265,9 @@ where $\mathit{pen}(d) = 2500$ for Manhattan distance $d \le 1$ and $400 / d$ fo
 
 Pac-Man senses ghosts within Manhattan radius $r$ via \texttt{state.observe(radius)}. In the adversarial search tree:
 \begin{itemize}
-    \item \textbf{MAX (Pac-Man):} Evaluates legal moves in canonical tie-breaking order (\textit{Up, Left, Down, Right}) and selects the action maximizing utility.
+    \item \textbf{MAX (Pac-Man):} Evaluates legal moves in canonical tie-breaking order (\textit{Up, Left, Down, Right}) and selects the action maximizing utility (including the root anti-oscillation adjustment).
     \item \textbf{MIN (Sensed Ghosts):} Each active ghost within distance $r$ minimizes utility over its legal moves (excluding immediate 180-degree reversal when alternatives exist).
-    \item \textbf{Alpha-Beta Pruning:} Maintains $[\alpha, \beta]$ bounds to prune subtrees without altering the selected action or tie-breaking order.
+    \item \textbf{Alpha-Beta Pruning:} Maintains $[\alpha, \beta]$ bounds (offsetting root $\alpha$ by the root anti-oscillation adjustment) to prune subtrees without altering the selected action or tie-breaking order relative to Minimax.
 \end{itemize}
 
 \subsection{Search Details}
@@ -312,19 +313,19 @@ To evaluate and compare the search algorithms (US2.8), a benchmark was executed 
 
 \subsection{Agent Comparison}
 
-We evaluated \texttt{ReflexAgent}, \texttt{MinimaxAgent}, and \texttt{AlphaBetaAgent} headless on \texttt{maps/classic.txt} ($\text{depth}=2$, $\text{radius}=8$) using \texttt{scripts/benchmark\_autonomous.py}.
+We evaluated \texttt{ReflexAgent}, \texttt{MinimaxAgent}, and \texttt{AlphaBetaAgent} headless over 5 games on \texttt{maps/classic.txt} ($\text{depth}=2$, $\text{radius}=8$) using \texttt{scripts/benchmark\_autonomous.py}.
 
 \begin{table}[H]
     \centering
-    \caption{Results per Pac-Man autonomous agent on \texttt{classic.txt} ($\text{depth}=2$, $\text{radius}=8$).}
+    \caption{Results per Pac-Man autonomous agent on \texttt{classic.txt} (5 games, $\text{depth}=2$, $\text{radius}=8$).}
     \label{tab:results}
     \begin{tabular}{@{}lrrrr@{}}
         \toprule
         \textbf{Pac-Man Agent} & \textbf{Win Rate} & \textbf{Avg Score} & \textbf{Avg Nodes/Dec} & \textbf{Avg Time (ms)} \\
         \midrule
-        ReflexAgent    & 50.0\% & 1215.0 &  2.1 & 0.07 \\
-        MinimaxAgent   & 50.0\% & 3245.0 & 18.1 & 0.41 \\
-        AlphaBetaAgent &  0.0\% & 1895.0 & 13.6 & 0.34 \\
+        ReflexAgent    & 60.0\% & 2624.0 &  2.2 & 0.09 \\
+        MinimaxAgent   & 60.0\% & 3410.0 & 24.5 & 0.40 \\
+        AlphaBetaAgent & 60.0\% & 2968.0 & 16.6 & 0.26 \\
         \bottomrule
     \end{tabular}
 \end{table}

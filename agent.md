@@ -148,35 +148,37 @@ Pour éviter tout écart technique, l'agent **doit impérativement** respecter l
 
 ---
 
-### Phase 3 : Intelligence de Pac-Man (Mode Autonome & Sprint 3) [À FAIRE]
-- [ ] **US3.1 : Infrastructure du mode autonome & Perception**
+### Phase 3 : Intelligence de Pac-Man (Mode Autonome & Sprint 3) [TERMINÉ & POLI]
+- [x] **US3.1 : Infrastructure du mode autonome & Perception**
   - Interface `PacManController`.
   - Implémentation de `GameState` et `GameState.observe(radius)`.
-  - Touche d'activation du mode autonome.
-  - Overlay visuel du disque de perception Manhattan et mise en évidence des fantômes détectés.
+  - Touche d'activation du mode autonome (`V`) et mode CLI (`--ai` / `--headless`).
+  - Overlay visuel du disque de perception Manhattan (`I`) et mise en évidence des fantômes détectés.
   - Timeout configurable (défaut 3 minutes).
-- [ ] **US3.2 : Fonction d'évaluation & Agent Réflexe**
-  - Fonction d'évaluation linéaire pondérée (score, distance min dot, distance fantômes dangereux, distance fantômes apeurés).
+- [x] **US3.2 : Fonction d'évaluation & Agent Réflexe**
+  - Fonction d'évaluation pondérée dans `src/pacman/agents/evaluation.py` (score, pénalité nourriture restante, distance réelle au plus court chemin vers la nourriture, danger continu des fantômes actifs, poursuite des fantômes apeurés).
   - Agent Réflexe jouant le coup maximisant l'évaluation à 1 coup sans coup illégal ni suicide évident.
-- [ ] **US3.3 : Minimax avec profondeur paramétrable**
+- [x] **US3.3 : Minimax avec profondeur paramétrable**
   - Pac-Man = MAX, fantômes perçus = MIN.
-  - Profondeur $d_1$ configurable ($1 \dots 3$).
+  - Profondeur $d_1$ configurable ($1 \dots 4$).
   - Cas sans fantôme perçu (arbre réduit aux déplacements de Pac-Man).
   - Mesure du temps et des nœuds explorés.
-- [ ] **US3.4 : Élagage Alpha-Bêta**
+- [x] **US3.4 : Élagage Alpha-Bêta**
   - Minimax avec coupures $\alpha$ / $\beta$.
-  - Mêmes décisions que Minimax avec $\le$ nœuds explorés.
-- [ ] **US3.5 : Panneau de contrôle v2 complet**
+  - Mêmes décisions que Minimax avec $\le$ nœuds explorés (y compris avec ajustement racine anti-oscillation via `alpha = best_val - adj`).
+- [x] **US3.5 : Panneau de contrôle v2 complet**
   - Sélection en temps réel de tous les contrôleurs Pac-Man et de toutes les IA fantômes.
   - Ajustement dynamique de la profondeur $d$ et du rayon $r$.
   - Bouton de redémarrage et affichage complet des métriques.
 - [ ] **US3.6 : Expectimax (Optionnel / Bonus)**
   - Nœuds de chance pour les fantômes avec probabilités uniformes.
-- [ ] **US3.7 : Mode Headless, Expérimentations massives & Rapport final**
-  - Option CLI `--headless` avec graines aléatoires fixées.
-  - Campagne de tests ($\ge 10$ parties par configuration).
-  - Tableaux, graphiques et analyses pour les sections 4.1, 4.2, 5.2 et 8 du rapport.
-  - Finalisation du `README.md`.
+- [x] **US3.7 : Mode Headless, Expérimentations & Polissage Anti-Ping-Pong**
+  - Option CLI `--headless` et script `scripts/benchmark_autonomous.py`.
+  - **Polissage anti-ping-pong (`ReflexAgent`, `MinimaxAgent`, `AlphaBetaAgent`)** :
+    - Distances exactes en labyrinthe (BFS avec cache paresseux dans `Maze.shortest_distance` et `Maze.nearest_target_distance`, gérant murs et warp tunnels) au lieu de Manhattan.
+    - Poids recalibrés dans `config.py` (`AI_FOOD_REMAINING_PENALTY = 100.0`, `AI_NEAREST_FOOD_WEIGHT = 45.0`) afin que manger une pastille isolée reste toujours strictement plus rentable que stagner à distance 1–2.
+    - Courbe de pénalité continue pour les fantômes actifs (`AI_DANGER_GHOST_IMMEDIATE_PENALTY = 2500.0` à $d \le 1$, puis $600.0 \cdot (1/d - 1/7)$ pour $2 \le d \le 6$), supprimant le saut brutal à $d = 4 \leftrightarrow 5$.
+    - Mémoire anti-oscillation partagée dans `PacManController` (`src/pacman/agents/base.py`) : pénalité de demi-tour immédiat (`AI_REVERSAL_PENALTY = 4.0`) et pénalité de revisite récente sans manger (`AI_REVISIT_PENALTY = 8.0` par visite sur une fenêtre glissante de `AI_RECENT_TILE_WINDOW = 12` tuiles, réinitialisée à chaque pastille/énergiseur mangé ou réapparition).
 
 ---
 

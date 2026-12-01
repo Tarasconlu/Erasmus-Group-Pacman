@@ -15,22 +15,13 @@ class ReflexAgent(PacManController):
 
     name = "Reflex"
 
-    def __init__(self) -> None:
-        self.last_expanded: int = 0
-        self.last_decision_time_ms: float = 0.0
-        self.last_evaluation: float = 0.0
-
-    def reset_stats(self) -> None:
-        """Reset per-decision telemetry counters."""
-        self.last_expanded = 0
-        self.last_decision_time_ms = 0.0
-        self.last_evaluation = 0.0
-
     def get_action(self, state: GameState) -> str:
         t0 = time.perf_counter()
+        self._reset_decision_telemetry()
+        self._prepare_anti_pingpong(state)
+
         legal = state.legal_actions(0)
         if not legal:
-            self.last_expanded = 0
             self.last_decision_time_ms = (time.perf_counter() - t0) * 1000.0
             self.last_evaluation = evaluate_state(state)
             return "STOP"
@@ -40,13 +31,15 @@ class ReflexAgent(PacManController):
         expanded = 0
 
         for action in legal:
+            adj = self._root_action_adjustment(state, action)
             nxt = state.successor(0, action)
             expanded += 1
-            val = evaluate_state(nxt)
+            val = evaluate_state(nxt) + adj
             if val > best_val:
                 best_val = val
                 best_action = action
 
+        self._record_decision(state)
         self.last_expanded = expanded
         self.last_decision_time_ms = (time.perf_counter() - t0) * 1000.0
         self.last_evaluation = best_val
